@@ -1,3 +1,4 @@
+let purpleUntil=0;
 // Xert What's My Signature Companion — personal client, PKCE, Bluetooth Cycling Power Service
 const CLIENT_ID = "";
 const API = "https://www.xertonline.com";
@@ -37,15 +38,20 @@ function showNum(id, v, suffix="") {
     $(id).textContent = (v == null || !Number.isFinite(Number(v))) ? "—" : Math.round(v) + suffix;
 }
 function setPhase(p) {
-    phase = p;
+    const changed=phase!==p; phase = p;
+    if(changed){const el=$("phaseTitle");el.classList.remove("phaseFlash");void el.offsetWidth;el.classList.add("phaseFlash");}
+    $("thresholdHelp").classList.add("hidden");
+    $("prelimHint").classList.add("hidden");
+    $("tpMetric").classList.toggle("focus",p==="TP_TEST");
+    $("tpMetric").classList.remove("raising");
     $("effortPanel").classList.toggle("hidden",p!=="TP_TEST");
     $("skipHint").classList.add("hidden");
     if(p!=="TP_TEST") $("dialValue").textContent="—";
     const names = {
         WARMUP: ["Warm-up", "Ride easily while you get settled. When ready, begin the ten-minute lower-threshold assessment."],
-        LTP_TEST: ["Lower threshold test", "Over ten minutes, gradually increase to the hardest effort at which you can still talk comfortably without gasping. Hold it steady for the final three minutes. The test advances automatically when successful."],
+        LTP_TEST: ["Lower threshold test", "Over the next ten minutes, gradually increase to the hardest effort at which you can still talk comfortably without gasping. Hold it steady for the final three minutes. The test advances automatically when successful."],
         PEAK_TEST: ["Peak power sprints", "Complete five all-out five-second sprints, with a couple of minutes of recovery between efforts. After the final sprint, continue to the threshold test."],
-        TP_TEST: ["Threshold power test", "Begin at a hard but sustainable power that you expect to maintain for two to five minutes or longer. Avoid starting too hard. Maintain a relatively steady effort until fatigue causes your power to decline despite your best effort. If necessary, recover below threshold and repeat. The goal is an above-threshold effort to failure. The final few seconds will be particularly challenging. Continue until you can no longer sustain the effort despite trying your best. Stop for unusual symptoms such as chest pain or dizziness."],
+        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases, continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
         COOLDOWN: ["Cool-down", "Ride easily. Review your signature and choose whether to apply it when uploading to Xert."]
     };
     $("phaseTitle").textContent = names[p]?.[0] || p;
@@ -154,8 +160,8 @@ async function callback() {
     await connected();
 }
 async function connected() {
-    conn("Xert connected");
-    $("connectStatus").textContent = "Authorized. Loading Xert's signed test engine…";
+    conn("Connecting to Xert…");
+    $("connectStatus").textContent = "";
     $("bleConnect").disabled = simulation;
     $("disconnect").disabled = false;
     await ensureToken();
@@ -164,9 +170,10 @@ async function connected() {
     const xert = await loadXert();
     EngineClass = xert.WmsigEngine;
     if(!simulation) engine = new EngineClass();
-    $("connectStatus").textContent = "Xert connected. Pair your Bluetooth power meter.";
+    conn("Xert connected");
+    $("connectStatus").textContent = simulation ? "Simulation ready. No connections required." : characteristic ? "Ready to start ride." : "Pair your power meter.";
     $("start").disabled = simulation ? running || records.length > 0 : !characteristic;
-    say("Xert engine loaded. Connect a Cycling Power Service meter.");
+    say("");
 }
 async function connectBLE() {
     if (!navigator.bluetooth)
@@ -194,7 +201,7 @@ async function connectBLE() {
     $("deviceName").textContent = device.name || "Bluetooth power meter";
     $("bleConnect").disabled = true;
     $("start").disabled = !engine;
-    say("Power meter connected. Check live watts before starting.");
+    $("connectStatus").textContent="Ready to start ride."; say("");
 }
 let powerTime=0;
 function onPower(e) {
@@ -234,10 +241,15 @@ function recordSecond() {
         setPhase(r.state);
         say((simulation?"Simulation":"Xert")+" phase changed to " + r.state.replace("_", " ") + ".");
     }
-    const increasing=r.state === "TP_TEST" && (r.raises > raised || (simulation && r.raises > 0));
-    $("dial").style.setProperty("--dialColor",increasing?"#b78af2":f<.5?"#68c88c":f<.75?"#e4c64f":"#f16d6d");
+    $("dialCenter").textContent = r.state==="TP_TEST" ? Math.round(f*100)+"%" : "—";
+    const increaseEvent=r.state === "TP_TEST" && (r.raises > raised);
+    if (r.state !== "TP_TEST") purpleUntil=0;
+    if (increaseEvent) purpleUntil=Date.now()+3000;
+    const increasing=r.state === "TP_TEST" && Date.now()<purpleUntil;
+    $("dial").style.setProperty("--dialColor",increasing?"#9333ea":f<.5?"#68c88c":f<.75?"#e4c64f":"#f16d6d");
     $("effortNote").textContent=r.state!=="TP_TEST"?"Effort dial is for threshold testing.":increasing?"Max effort: you are raising your TP":r.stalled?"Recovered — try again or finish.":f>=.99?"At or near MPA":"";
-    if (increasing) {
+    $("tpMetric").classList.toggle("raising",increasing);
+    if (increaseEvent) {
         raised = r.raises;
         say("Max effort: you are raising your threshold power.");
     }
@@ -246,7 +258,7 @@ function recordSecond() {
         $("timerLabel").textContent = r.steady ? "Hold steady" : "Time remaining";
     } else if (r.state === "TP_TEST" && r.stalled) {
         $("next").disabled = false;
-        say("Xert reports the effort has stalled. Recover or choose Continue to finish the test.");
+        say("Xert reports the effort has stalled. Recover or choose Finish threshold assessment.");
     } else if (r.state === "PEAK_TEST")
         say(`Sprint phase: ${r.sprintsDone || 0} of 5 completed. Best peak power: ${Math.round(r.pp || 0)} W.`);
     if (r.state === "COOLDOWN") {
@@ -262,10 +274,16 @@ function recordSecond() {
         $("next").disabled = !(r.ppSuccess || r.sprintsDone >= 3 || !r.sprintsDone);
         $("next").textContent = r.ppSuccess ? "Continue to threshold test" : "Advance / skip remaining sprints";
     } else if (r.state === "TP_TEST") {
-        $("next").disabled = !r.stalled || !!thresholdReady;
-        $("next").textContent = "Finish threshold test";
+        $("next").disabled = !!thresholdReady;
+        $("next").textContent = "Finish threshold assessment";
     }
     updateGuidance(r, watts);
+    const pre=r.state==="TP_TEST" && (simulation?records.length<=1679:!!thresholdReady);
+    $("prelimHint").classList.toggle("hidden",!pre || r.tp==null);
+    if(["WARMUP","LTP_TEST","PEAK_TEST"].includes(r.state))for(const id of ["tp","hie","ltp"])$(id).textContent="—";
+    if(r.state==="TP_TEST" && !pre && watts>(r.tp||Infinity))$("thresholdHelp").open=false;
+    audioTick(r,watts,increaseEvent);
+
     $("phaseProgress").style.width = phase === "LTP_TEST" && r.timeLeft != null ? ((1 - r.timeLeft / 600) * 100) + "%" : phase === "PEAK_TEST" ? Math.min(100, (r.sprintsDone || 0) * 20) + "%" : phase === "TP_TEST" ? Math.min(95, Math.round((r.f || 0) * 95)) + "%" : "0%";
 }
 function clock(s) {
@@ -308,7 +326,7 @@ function finishReady(r) {
     $("rTP").textContent = r.tp == null ? "Not established" : Math.round(r.tp) + " W";
     $("rHIE").textContent = r.hie == null ? "Not established" : Number(r.hie).toFixed(1) + " kJ";
     $("rLTP").textContent = r.ltp == null ? "Not established" : Math.round(r.ltp) + " W";
-    $("resultNote").textContent = simulation ? "Simulation complete. Illustrative results only; no upload." : r.tpSuccess === false ? "Xert reports the threshold test did not reach its signature limit. The result may be too low; review before applying." : r.ppSkipped ? "Sprints were skipped. Xert marks this signature as an estimate." : "Xert engine test complete. Review the values before uploading.";
+    $("resultNote").textContent = simulation ? "Simulation complete. Illustrative results only; no upload." : r.tpSuccess === false ? "Xert reports the threshold test did not reach its signature limit. The result may be too low; review before applying." : r.ppSkipped ? "Sprints were skipped. Xert marks this signature as an estimate." : "Fitness signature assessment complete. Review your results before uploading to Xert.";
 }
 async function upload(apply) {
     if (simulation) { say("Simulation uploads are disabled."); return; }
@@ -390,6 +408,10 @@ function makeFit(rows) {
     const nowFit = rows[0].t - 631065600;
     // File type=activity(4), manufacturer=development(255), product=1, serial=1, created time.
     put([0, 4, 255, 0, 1, 0, 1, 0, 0, 0, ...u32(nowFit)]);
+    // Creator device_info: development manufacturer, product name and version.
+    put([0x45,0,0,23,0,6,253,4,134,0,1,2,2,2,132,4,2,132,5,2,132,27,24,7]);
+    const productName = Array.from(new TextEncoder().encode("Sig Test by Ridge Rider"));
+    put([5,...u32(nowFit),0,...u16(255),...u16(1),...u16(530),...productName,...Array(24-productName.length).fill(0)]);
     // Record definition, local message 1, global 20
     put([0x41, 0, 0, 20, 0, 3, 253, 4, 134, 3, 1, 2, 7, 2, 132]);
     for (const x of rows) {
@@ -429,7 +451,8 @@ $("start").addEventListener("click", () => {
 }
 );
 $("next").addEventListener("click", () => {
-    if (simulation || !engine || !running)
+    if (simulation) { if(running && engine && phase==="TP_TEST" && records.length>=1680){engine.finalTP=engine.result().tp;engine.finishAt=records.length;engine.state="COOLDOWN";simPaused=false;$("simPause").textContent="Pause simulation";$("resumeHint").classList.add("hidden");setPhase("COOLDOWN");$("instructions").textContent="Ride easily before reviewing your simulated signature.";} return; }
+    if (!engine || !running)
         return;
     const r = engine.result();
     if (r.state === "COOLDOWN") {
@@ -475,6 +498,26 @@ $("disconnect").addEventListener("click", () => {
     $("connectStatus").textContent = "Local token removed. You can also revoke this app under Xert → Integrations → Connected Apps.";
 }
 );
+(async () => {
+    return;
+    try {
+        await callback();
+    } catch (e) {
+        say(e.message)
+    }
+    try {
+        const saved = JSON.parse(localStorage.getItem("xert_sig_tokens") || "null");
+        if (saved && !token) {
+            token = saved.token;
+            refreshToken = saved.refreshToken;
+            expiresAt = saved.expiresAt;
+            await connected();
+        }
+    } catch (e) {
+        say("Xert reconnect needed: " + e.message)
+    }
+}
+)();
 
 let practice=$("practice").checked, sprintStart=0, recoveryUntil=0, previousSprints=0, previousPhase="", thresholdReady=0;
 const backupKey="xert_companion_ride_v2";
@@ -502,25 +545,26 @@ function updateGuidance(r,w){
  $("thresholdBegin").disabled=!(running && r.state==="TP_TEST" && thresholdReady);
  if(r.state==="PEAK_TEST"){
  const n=r.sprintsDone||0;
+ $("prelimHint").classList.add("hidden");
  if(n>previousSprints){recoveryUntil=now+120;sprintStart=0;previousSprints=n;}
- if(r.ppSuccess || n>=5){$("timerLabel").textContent="Recover"; $("timer").textContent=clock(Math.max(0,now-(recoveryUntil-120))); $("instructions").textContent="Recover fully before beginning the threshold test. Continue when you feel ready.";}
+ if(r.ppSuccess || n>=5){$("timerLabel").textContent="Recover"; $("timer").textContent=clock(Math.max(0,now-(recoveryUntil-120))); $("instructions").textContent="Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.";}
  else if(now<recoveryUntil){$("timerLabel").textContent="Recover";$("instructions").textContent="Recover easily. Next sprint in "+clock(recoveryUntil-now);$("timer").textContent=clock(recoveryUntil-now);}
  else if(w>Math.max(250,(r.tp||150)*1.7) && !sprintStart){sprintStart=now;}
  if(!(r.ppSuccess || n>=5) && sprintStart && now>=recoveryUntil){$("timerLabel").textContent="Sprint!";let sec=Math.min(5,Math.floor(now-sprintStart)+1);$("instructions").textContent="SPRINT! "+sec+"/5 seconds (power-based cue; Xert confirms count).";$("timer").textContent=clock(5-sec);if(sec===5){sprintStart=0;recoveryUntil=now+120;}}
- else if(!(r.ppSuccess || n>=5) && now>=recoveryUntil){$("timerLabel").textContent="Ready";$("instructions").textContent="Ready: select a gear that avoids spinning out, then sprint for five seconds.";$("timer").textContent="Ready";}
+ else if(!(r.ppSuccess || n>=5) && now>=recoveryUntil){$("timerLabel").textContent="Ready";$("instructions").textContent="Ready: select a gear or resistance level that avoids spinning out, then sprint for five seconds.";$("timer").textContent="Ready";}
  $("skipHint").classList.toggle("hidden", !(n>=3 && n<5 && !r.ppSuccess));
  }else if(r.state==="TP_TEST"){
  $("timerLabel").textContent=thresholdReady?"Recover":"Threshold effort";
  $("timer").textContent=thresholdReady?clock(now-thresholdReady):"Active";
- if(thresholdReady){$("instructions").textContent="Recover easily before threshold effort. When ready press Begin threshold effort.";}
+ if(thresholdReady){$("thresholdHelp").classList.add("hidden");$("instructions").textContent="Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.";}
  }else if(r.state!=="LTP_TEST"){$("timer").textContent="—";$("timerLabel").textContent="Phase timer";}
  $("timerLabel").classList.toggle("cue",["Hold steady","Sprint!"].includes($("timerLabel").textContent));
 }
 $("downloadFit").onclick=()=>downloadRide(true);
 $("downloadJson").onclick=()=>downloadRide(false);
 $("practice").onchange=e=>{practice=e.target.checked;};
-$("thresholdBegin").onclick=()=>{if(simulation || !running || phase!=="TP_TEST" || !thresholdReady)return; thresholdReady=0; $("thresholdBegin").disabled=true;$("instructions").textContent=thresholdInstructions;};
-$("start").addEventListener("click",()=>{$("practice").disabled=true;});
+$("thresholdBegin").onclick=()=>{if(simulation || !running || phase!=="TP_TEST" || !thresholdReady)return; thresholdReady=0; $("thresholdBegin").disabled=true;$("thresholdHelp").classList.remove("hidden");$("instructions").textContent=thresholdInstructions;};
+$("start").addEventListener("click",()=>{if(running)$("practice").disabled=true;});
 
 // Explicit ordinary activity upload, independent of signature completion.
 let testUploading=false;
@@ -543,7 +587,7 @@ $("testUpload").onclick=async()=>{
  await ensureToken();
  const response=await fetch(API+"/oauth/v2/upload",{method:"POST",headers:{Authorization:`Bearer ${token}`},body:form});
  const body=await response.text();
- status.textContent=`HTTP ${response.status}: ${body || response.statusText}. ${response.ok?"Request accepted; verify processing in Xert before retrying.":"Request failed; backup retained."}`;
+ status.textContent=response.ok?"Upload accepted. Check Xert for processing results before retrying.":`Upload failed (HTTP ${response.status}). Backup retained.`;status.title=body;
  }catch(e){status.textContent="Test upload error: "+e.message+". Check Xert before retrying.";}
  finally{testUploading=false;$("testUpload").disabled=false;}
 };
@@ -571,7 +615,7 @@ $("newRide").onclick=()=>{
   if(engine)engine.delete();
   engine=fresh;fresh=null;
   clearInterval(tickTimer);tickTimer=null;running=false;
-  records=[];marks=[];lastResult=null;raised=0;applySignature=false;fitBlob=null;
+  records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;applySignature=false;fitBlob=null;
   lastSecond=0;lastWatts=0;sprintStart=0;recoveryUntil=0;previousSprints=0;previousPhase="";thresholdReady=0;
   practice=$("practice").checked;$("practice").disabled=false;
   setPhase("WARMUP");
@@ -587,7 +631,7 @@ $("newRide").onclick=()=>{
  finally{resetting=false;}
 };
 
-const thresholdInstructions='Begin at a hard but sustainable power that you expect to maintain for two to five minutes or longer. Avoid starting too hard. Maintain a relatively steady effort until fatigue causes your power to decline despite your best effort. If necessary, recover below threshold and repeat. The goal is an above-threshold effort to failure. The final few seconds will be particularly challenging. Continue until you can no longer sustain the effort despite trying your best. Stop for unusual symptoms such as chest pain or dizziness.';
+const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases, continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
 let hrTime=0, hrDevice=null;
 $("hrConnect").onclick=async()=>{
  try {
@@ -603,14 +647,14 @@ $("hrConnect").onclick=async()=>{
 function drawPower(){
  const c=$("powerChart"), w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
  const d=devicePixelRatio||1;c.width=w*d;c.height=h*d;const ctx=c.getContext("2d");ctx.scale(d,d);
- ctx.fillStyle="#101923";ctx.fillRect(0,0,w,h);ctx.font="11px system-ui";ctx.fillStyle="#c2d2e0";
+ ctx.fillStyle="#ffffff";ctx.fillRect(0,0,w,h);ctx.font="11px system-ui";ctx.fillStyle="#263747";
  let peak=100;for(const r of records)peak=Math.max(peak,r.watts);peak=Math.ceil(peak/50)*50;
  ctx.fillText(peak+" W",4,12);ctx.fillText("0",4,h-13);ctx.fillText("Power",44,12);
  const origin=records.length?records[0].t:0;
  const elapsed=records.length?Math.max(0,records[records.length-1].t-origin):0;
  const span=Math.max(2700,Math.ceil(elapsed/300)*300), x0=40, width=Math.max(1,w-x0-22);
- for(let t=0;t<=span;t+=300){const x=x0+t/span*width;ctx.strokeStyle="#293746";ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(x,15);ctx.lineTo(x,h-15);ctx.stroke();ctx.fillStyle="#c2d2e0";ctx.textAlign="center";ctx.fillText(clock(t),x,h-3);}ctx.textAlign="start";
- if(!records.length)return;ctx.strokeStyle="#65b7e8";ctx.lineWidth=1.4;ctx.beginPath();
+ for(let t=0;t<=span;t+=300){const x=x0+t/span*width;ctx.strokeStyle="#d5dce3";ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(x,15);ctx.lineTo(x,h-15);ctx.stroke();ctx.fillStyle="#263747";ctx.textAlign="center";ctx.fillText(clock(t),x,h-3);}ctx.textAlign="start";
+ if(!records.length)return;ctx.strokeStyle="#1769a5";ctx.lineWidth=1.4;ctx.beginPath();
 
  for(let i=0;i<records.length;i++){const r=records[i],x=x0+(r.t-origin)/span*width,y=h-15-r.watts/peak*(h-30);if(r.t<origin)continue;ctx.lineTo(x,y);}ctx.stroke();
 }
@@ -618,31 +662,71 @@ window.addEventListener("resize",drawPower);drawPower();
 
 // Fixed offline demonstration, isolated from activity storage and uploads.
 let simulation=false, simEpoch=0, simPaused=false, simEnergy=22000;
-const simProfile={tp:250,pp:1000,hie:22,ltp:190};
+let simProfile;
+function randomProfile(){const u=Math.random(),range=u<.30?[155,205]:u<.75?[205,295]:u<.95?[295,365]:[365,435];const tp=Math.round(range[0]+Math.random()*(range[1]-range[0])),hie=Math.round((tp*.075+Math.random()*6)*10)/10;return {tp,pp:Math.round(tp*(3.3+Math.random()*1.1)),hie,ltp:Math.round(tp-hie*1000/400)};}
+
 // Seconds: 5 min warmup, 10 min LTP, 10 min sprints, 11 min TP, 2 min cooldown.
-function simPowerAt(n){
- if(n<300)return 110+60*n/300;
- if(n<900)return 135+55*Math.min(1,(n-300)/420);
- if(n<1500){let k=(n-900)%125, attempt=Math.floor((n-900)/125);return k>=10&&k<15?[920,960,980,1000,990][attempt]-25*(k-10):125;}
- if(n<1680)return 120;
- if(n<1860)return 320;
- if(n<1980)return 120;
- if(n<2160)return 365;
- if(n===2160)return 0;
- return 105;
+function simPowerAt(n){const p=simProfile;
+ if(n<300)return p.tp*(.44+.24*n/300);
+ if(n<900)return p.tp*.54+(p.ltp-p.tp*.54)*Math.min(1,(n-300)/420);
+ if(n<1500){let k=(n-900)%125, attempt=Math.floor((n-900)/125);return k>=10&&k<15?p.pp*[.92,.96,.98,1,.99][attempt]-p.pp*.025*(k-10):p.tp*.5;}
+ if(n<1680)return p.tp*.48;
+ if(n<1860)return p.tp*1.28;
+ if(n<1980)return p.tp*.48;
+ if(n<2160)return p.tp*1.46;
+ return n===2160?0:p.tp*.42;
 }
 class DemoEngine {
- constructor(){this.state='WARMUP';this.n=0;this.peak=0;}
- push(t,w){this.n++;if(this.n>900 && this.n<=1500 && w>250)this.peak=Math.max(this.peak,w);this.state=this.n>=2161?'COOLDOWN':this.n>=1500?'TP_TEST':this.n>=900?'PEAK_TEST':this.n>=300?'LTP_TEST':'WARMUP';}
- result(){let n=this.n,p=simProfile,done=n>=2161;let count=[915,1040,1165,1290,1415].filter(x=>n>=x).length;return {state:this.state,timeLeft:Math.max(0,900-n),steady:n>=720,pp:this.peak||null,sprintsDone:count,ppSuccess:count===5,tp:done?p.tp:null,hie:done?p.hie:null,ltp:n>=900?p.ltp:null,mpa:!this.peak?null:n<=1500?this.peak:p.tp+(this.peak-p.tp)*Math.max(0,simEnergy)/22000,f:n<1680?0:n<=1860?Math.min(.8,(n-1680)/180*.8):n<=1980?.8*(1980-n)/120:n<=2160?Math.min(1,(n-1980)/165):0,stalled:done,tpSuccess:done,raises:n>=2145&&n<=2160?1:0};}
+ constructor(){this.state='WARMUP';this.n=0;this.peak=0;this.finishAt=null;this.finalTP=null;}
+ push(t,w){this.n++;this.peak=Math.max(this.peak,w);this.state=this.finishAt!==null?'COOLDOWN':this.n>=1500?'TP_TEST':this.n>=900?'PEAK_TEST':this.n>=300?'LTP_TEST':'WARMUP';}
+ result(){let n=this.n,p=simProfile,done=this.finishAt!==null,count=[915,1040,1165,1290,1415].filter(x=>n>=x).length;
+ let base=Math.round(p.tp*.88), mid=Math.round(p.tp*.94), tp=n<911?null:n<1780?base:n<1860?Math.round(base+(mid-base)*(n-1780)/80):n<2100?mid:n<2160?Math.round(mid+(p.tp-mid)*(n-2100)/60):p.tp;
+ if(done)tp=this.finalTP;
+ let f=done?0:n<1680?0:n<1780?(n-1680)/100:n<=1860?1:n<1980?1-(n-1860)/120:n<2100?(n-1980)/120:n<=2160?1:0;
+ let w=simPowerAt(Math.max(0,n-1)), mpa=n<911?null:n<1680?this.peak:n<=2160&&f>0?Math.max(w,Math.round(this.peak-(this.peak-w)*f)):this.peak;
+ return {state:this.state,timeLeft:Math.max(0,900-n),steady:n>=720,pp:this.peak||null,sprintsDone:count,ppSuccess:count===5,tp,hie:n>=911?p.hie:null,ltp:tp==null?null:Math.round(tp-p.hie*1000/400),mpa,f,stalled:done,tpSuccess:done,raises:tp==null?0:Math.max(0,tp-base)};}
  delete(){}
 }
-function resetSim(){clearInterval(tickTimer);running=false;if(engine)engine.delete();engine=null;records=[];marks=[];lastResult=null;raised=0;fitBlob=null;previousPhase='';previousSprints=0;sprintStart=0;recoveryUntil=0;thresholdReady=0;simPaused=false;simEnergy=22000;simEpoch=Math.floor(Date.now()/1000);$('simPause').textContent='Pause simulation';$('simPause').disabled=true;$('finishCard').classList.add('hidden');$('elapsed').textContent='00:00';$('timer').textContent='—';$('timerLabel').textContent='Phase timer';$('phaseProgress').style.width='0%';$('stop').disabled=true;$('thresholdBegin').disabled=true;for(const id of ['hr','livePower','watts','mpa','tp','pp','hie','ltp','dialValue'])$(id).textContent='—';setPhase('WARMUP');drawPower();$('start').disabled=false;$('simulation').disabled=true;say('Simulation ready. Press Start ride.');}
+function resetSim(){clearInterval(tickTimer);running=false;if(engine)engine.delete();engine=null;records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;fitBlob=null;previousPhase='';previousSprints=0;sprintStart=0;recoveryUntil=0;thresholdReady=0;simPaused=false;$('resumeHint').classList.add('hidden');simEnergy=22000;simEpoch=Math.floor(Date.now()/1000);$('simPause').textContent='Pause simulation';$('simPause').disabled=true;$('finishCard').classList.add('hidden');$('elapsed').textContent='00:00';$('timer').textContent='—';$('timerLabel').textContent='Phase timer';$('phaseProgress').style.width='0%';$('stop').disabled=true;$('thresholdBegin').disabled=true;for(const id of ['hr','livePower','watts','mpa','tp','pp','hie','ltp','dialValue'])$(id).textContent='—';setPhase('WARMUP');drawPower();$('start').disabled=false;$('simulation').disabled=false;$('connectStatus').textContent='Simulation ready. No connections required.';say('');}
 $('simulation').onchange=()=>{if(running||records.length||testUploading||signatureUploading){$('simulation').checked=simulation;say('Reset the current ride before switching modes.');return;}simulation=$('simulation').checked;$('simControls').classList.toggle('hidden',!simulation);for(const id of ['downloadFit','downloadJson','testUpload','hrConnect','xertConnect','disconnect','practice'])$(id).disabled=simulation; $('bleConnect').disabled=simulation||!EngineClass;if(simulation){resetSim();}else{engine=EngineClass?new EngineClass():null;$('start').disabled=!engine||!characteristic;$('disconnect').disabled=!token;}};
-$('simPause').onclick=()=>{if(!running)return;simPaused=!simPaused;$('simPause').textContent=simPaused?'Resume simulation':'Pause simulation';};
+$('simPause').onclick=()=>{if(!running)return;if(simPaused&&engine.finishAt===null&&records.length>=2160){$('next').click();return;}if(simPaused)$("thresholdHelp").open=false;simPaused=!simPaused;$('simPause').textContent=simPaused?'Resume simulation':'Pause simulation';$('resumeHint').classList.toggle('hidden',!simPaused);};
 const originalStart=startRide;
-startRide=function(){if(simulation){if(running||records.length)return;simEnergy=22000;engine=new DemoEngine();simEpoch=Math.floor(Date.now()/1000);$('simulation').disabled=true;$('simPause').disabled=false;}originalStart();};
-function simTick(){if(simPaused||!running)return;try{let n=records.length,w=simPowerAt(n);w=Math.max(0,Math.round(w+(w>0&&w<800?Math.sin(n*1.7)*3:0)));simEnergy=Math.max(0,Math.min(22000,simEnergy+(w>250?-(w-250):(250-w)*.45)));latestWatts=w;latestHR=Math.round(75+85*Math.min(1,w/250));$('livePower').textContent=w+' W';$('hr').textContent=latestHR+' bpm';recordSecond();if(n===899){simPaused=true;$('simPause').textContent='Resume simulation';setPhase('PEAK_TEST');$('instructions').textContent+=' Read these instructions, then select Resume simulation.';$('timerLabel').textContent='Get ready';$('timer').textContent='Paused';}else if(n>=900&&n<1500){const k=(n-900)%125; if(k>=10&&k<15){$('timerLabel').textContent='SPRINT!';$('instructions').textContent='SPRINT! '+(k-9)+'/5 seconds';}else if(n>=1415){$('timerLabel').textContent='Recover';$('timer').textContent=clock(n-1415);$('instructions').textContent='Recover fully before beginning the threshold test. Continue when you feel ready.';}else if(k<10||k>=120){$('timerLabel').textContent='Get ready';$('instructions').textContent='Get ready: select a gear that avoids spinning out.';}else{$('timerLabel').textContent='Recover';$('instructions').textContent=k<25?'SPRINT complete. Recover easily.':'Recover easily before the next sprint.';}}$('next').disabled=true;$('thresholdBegin').disabled=true;if(n>=1500&&n<2160){let recovery=n<1680||(n>=1860&&n<1980);thresholdReady=0;$('timerLabel').textContent=recovery?'Recover':'Threshold effort';$('timer').textContent=clock(n-(n<1680?1500:n<1860?1680:n<1980?1860:1980)+1);$('instructions').textContent=recovery?(n<1680?'Recover fully before beginning the threshold test. Continue when you feel ready.':'Recover easily before the next threshold effort.'):thresholdInstructions;if(n<1680)$('timer').textContent=clock(n-1415);}if(n===2160)say('Threshold effort complete — simulated failure.');if(records.length>=2280){running=false;clearInterval(tickTimer);$('simPause').disabled=true;finishReady(engine.result());say('Simulation complete.');}}catch(e){running=false;clearInterval(tickTimer);$('simPause').disabled=true;say('Simulation stopped: '+e.message);}}
+startRide=function(){if(simulation){if(running||records.length)return;simProfile=randomProfile();simEnergy=simProfile.hie*1000;engine=new DemoEngine();simEpoch=Math.floor(Date.now()/1000);$('simulation').disabled=true;$('simPause').disabled=false;}originalStart();};
+function simTick(){if(simPaused||!running)return;try{let n=records.length,w=engine.finishAt!==null?simProfile.tp*.42:simPowerAt(n);w=Math.max(0,Math.round(w+(w>0&&w<simProfile.tp*2?Math.sin(n*1.7)*3:0)));simEnergy=Math.max(0,Math.min(22000,simEnergy+(w>250?-(w-250):(250-w)*.45)));latestWatts=w;latestHR=Math.round(75+85*Math.min(1,w/simProfile.tp));$('livePower').textContent=w+' W';$('hr').textContent=latestHR+' bpm';recordSecond();if(n===899){simPaused=true;$('simPause').textContent='Resume simulation';setPhase('PEAK_TEST');$('resumeHint').classList.remove('hidden');$('timerLabel').textContent='Get ready';$('timer').textContent='Paused';}else if(n>=900&&n<1500){const k=(n-900)%125; if(k>=10&&k<15){$('timerLabel').textContent='SPRINT!';$('instructions').textContent='SPRINT! '+(k-9)+'/5 seconds';}else if(n>=1414){$('timerLabel').textContent='Recover';$('timer').textContent=clock(n-1414);$('instructions').textContent='Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.';}else if(k<10||k>=120){$('timerLabel').textContent='Get ready';$('instructions').textContent='Get ready: select a gear or resistance level that avoids spinning out.';}else{$('timerLabel').textContent='Recover';$('instructions').textContent=k<25?'SPRINT complete. Recover easily.':'Recover easily before the next sprint.';}}$('next').disabled=true;$('thresholdBegin').disabled=true;if(n>=1500&&engine.finishAt===null){let recovery=n<1680||(n>=1860&&n<1980)||n>=2160;thresholdReady=0;$('timerLabel').textContent=recovery?'Recover':'Threshold effort';$('timer').textContent=clock(n-(n<1680?1500:n<1860?1680:n<1980?1860:1980)+1);$('instructions').textContent=recovery?(n<1680?'Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.':'Recover below threshold. Attempt another effort if you think you can increase TP further. Select Finish threshold assessment if you’ve done your best for today.'):thresholdInstructions; $('thresholdHelp').classList.toggle('hidden',n<1679); $('next').disabled=n<1680; $('next').textContent='Finish threshold assessment';if(n<1680)$('timer').textContent=clock(n-1414);}$('skipHint').classList.toggle('hidden',!(n>=1164&&n<1414));
+ if(n===1679){simPaused=true;$('simPause').textContent='Resume simulation';$('resumeHint').classList.remove('hidden');if(n===1679){$('instructions').textContent=thresholdInstructions;$('thresholdHelp').classList.remove('hidden');}else setPhase(n===0?'WARMUP':'LTP_TEST');}
+ if(n===2159&&engine.finishAt===null){simPaused=true;$('simPause').textContent='Resume simulation';$('resumeHint').classList.add('hidden');$('next').disabled=false;$('next').textContent='Finish threshold assessment';$('instructions').textContent='Two simulated failure points recorded. Select Finish threshold assessment to begin cooldown.';say('Threshold effort complete — simulated failure points.');}if(engine.finishAt!==null&&records.length>=engine.finishAt+120){running=false;clearInterval(tickTimer);$('simPause').disabled=true;finishReady(engine.result());say('Simulation complete.');}}catch(e){running=false;clearInterval(tickTimer);$('simPause').disabled=true;say('Simulation stopped: '+e.message);}}
 
-// Public preview: simulation only. No authentication, hardware or upload controls.
-$("simulation").checked=true; $("simulation").onchange(); $("simulation").disabled=true;
+// View switching does not recreate the engine or sensor connections.
+function syncView(){
+ const finished=!$("finishCard").classList.contains("hidden");
+ const active=running; const started=records.length>0;
+ $("setup").classList.toggle("hidden",active||finished||started);
+ $("ride").classList.toggle("hidden",finished);
+ $("metrics").classList.toggle("hidden",!active||finished);
+ $("tools").classList.toggle("hidden",simulation||active||(!started&&!finished));
+ $("restartView").classList.toggle("hidden",!finished);
+ $("simControls").classList.toggle("hidden",!simulation||!active);
+ $("start").hidden=active||started;
+ $("newRide").hidden=active;
+}
+$("restartView").onclick=()=>{$("newRide").click();syncView();};
+const baseRecord=recordSecond;recordSecond=function(){baseRecord();syncView();};
+const baseFinish=finishReady;finishReady=function(r){baseFinish(r);syncView();window.scrollTo(0,0);};
+for(const id of ["start","stop","newRide","simulation"])$(id).addEventListener("click",()=>{syncView();drawPower();});
+syncView();
+
+$("simulation").checked=true;$("simulation").onchange();$("simulation").disabled=true;const resetPublic=resetSim;resetSim=function(){resetPublic();$("simulation").disabled=true;};syncView();
+
+for(const button of document.querySelectorAll(".metricHelp")){button.addEventListener("click",()=>document.getElementById(button.dataset.help).showModal());}
+
+let audioCtx=null, audioSprint=-Infinity, audioBell=0, wake=null, modeChosen=false;
+function tone(freq,duration,metal=false){if(!audioCtx||!$("soundCues").checked)return;const t=audioCtx.currentTime;for(const ratio of (metal?[1,1.48,2.13]:[1])){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq*ratio;o.type=metal?"triangle":"sine";g.gain.setValueAtTime(metal?.055:.13,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+duration);}}
+function audioTick(r,w,increase){if(!$("soundCues").checked)return;const n=records.length;if(r.state==="PEAK_TEST" && w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;tone(850,.12);}else if(r.state==="PEAK_TEST"&&n-audioSprint>=1&&n-audioSprint<=5)tone(n-audioSprint===5?1100:850,n-audioSprint===5?.3:.12);if(increase&&Date.now()-audioBell>240){audioBell=Date.now();tone(620,.24,true);}}
+async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
+$("fullToggle").onclick=full;document.addEventListener("fullscreenchange",()=>{$("fullToggle").textContent=document.fullscreenElement?"Exit fullscreen":"Fullscreen";drawPower();});
+async function keepAwake(){try{if(running&&navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request("screen");}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wake=null;keepAwake();}});
+for(const id of ["practice","simulation"])$(id).addEventListener("change",()=>modeChosen=true);
+const start54=startRide;startRide=function(){if(!true&&!modeChosen&&(simulation||$("practice").checked)&&!confirm(simulation?"Simulation mode is enabled. Continue simulation?":"Practice mode is enabled. Continue without applying a signature?"))return;try{if($("soundCues").checked){audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();}}catch(e){} audioSprint=-Infinity;audioBell=0;start54();if(running){if($("fullStart").checked&&!document.fullscreenElement)full();keepAwake();}};
+const sync54=syncView;syncView=function(){sync54();$("modeLabel").textContent=simulation?"SIMULATION MODE":$("practice").checked?"PRACTICE MODE":"";if(!running&&wake){wake.release().catch(()=>{});wake=null;}if(!running)$("backupStatus").textContent=records.length?"Recording saved locally":"No samples yet";};
+$("newRide").addEventListener("click",()=>{modeChosen=false;syncView();});syncView();
