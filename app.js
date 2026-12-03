@@ -44,6 +44,7 @@ function setPhase(p) {
     $("prelimHint").classList.add("hidden");
     $("tpMetric").classList.toggle("focus",p==="TP_TEST");
     $("tpMetric").classList.remove("raising");
+    $("dialTP").classList.remove("raising");
     $("effortPanel").classList.toggle("hidden",p!=="TP_TEST");
     $("skipHint").classList.add("hidden");
     if(p!=="TP_TEST") $("dialValue").textContent="—";
@@ -51,7 +52,7 @@ function setPhase(p) {
         WARMUP: ["Warm-up", "Ride easily while you get settled. When ready, begin the ten-minute lower-threshold assessment."],
         LTP_TEST: ["Lower threshold test", "Over the next ten minutes, gradually increase to the hardest effort at which you can still talk comfortably without gasping. Hold it steady for the final three minutes. The test advances automatically when successful."],
         PEAK_TEST: ["Peak power sprints", "Complete five all-out five-second sprints, with a couple of minutes of recovery between efforts. After the final sprint, continue to the threshold test."],
-        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases, continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
+        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = bump), continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
         COOLDOWN: ["Cool-down", "Ride easily. Review your signature and choose whether to apply it when uploading to Xert."]
     };
     $("phaseTitle").textContent = names[p]?.[0] || p;
@@ -241,7 +242,8 @@ function recordSecond() {
         setPhase(r.state);
         say((simulation?"Simulation":"Xert")+" phase changed to " + r.state.replace("_", " ") + ".");
     }
-    $("dialCenter").textContent = r.state==="TP_TEST" ? Math.round(f*100)+"%" : "—";
+    $("dialPercent").textContent = r.state==="TP_TEST" ? Math.round(f*100)+"%" : "—";
+    showNum("dialTP", r.state==="TP_TEST" ? r.tp : null);
     const increaseEvent=r.state === "TP_TEST" && (r.raises > raised);
     if (r.state !== "TP_TEST") purpleUntil=0;
     if (increaseEvent) purpleUntil=Date.now()+3000;
@@ -249,6 +251,7 @@ function recordSecond() {
     $("dial").style.setProperty("--dialColor",increasing?"#9333ea":f<.5?"#68c88c":f<.75?"#e4c64f":"#f16d6d");
     $("effortNote").textContent=r.state!=="TP_TEST"?"Effort dial is for threshold testing.":increasing?"Max effort: you are raising your TP":r.stalled?"Recovered — try again or finish.":f>=.99?"At or near MPA":"";
     $("tpMetric").classList.toggle("raising",increasing);
+    $("dialTP").classList.toggle("raising",increasing);
     if (increaseEvent) {
         raised = r.raises;
         say("Max effort: you are raising your threshold power.");
@@ -631,7 +634,7 @@ $("newRide").onclick=()=>{
  finally{resetting=false;}
 };
 
-const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases, continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
+const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = bump), continue as long as you can. Recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
 let hrTime=0, hrDevice=null;
 $("hrConnect").onclick=async()=>{
  try {
@@ -692,7 +695,7 @@ $('simulation').onchange=()=>{if(running||records.length||testUploading||signatu
 $('simPause').onclick=()=>{if(!running)return;if(simPaused&&engine.finishAt===null&&records.length>=2160){$('next').click();return;}if(simPaused)$("thresholdHelp").open=false;simPaused=!simPaused;$('simPause').textContent=simPaused?'Resume simulation':'Pause simulation';$('resumeHint').classList.toggle('hidden',!simPaused);};
 const originalStart=startRide;
 startRide=function(){if(simulation){if(running||records.length)return;simProfile=randomProfile();simEnergy=simProfile.hie*1000;engine=new DemoEngine();simEpoch=Math.floor(Date.now()/1000);$('simulation').disabled=true;$('simPause').disabled=false;}originalStart();};
-function simTick(){if(simPaused||!running)return;try{let n=records.length,w=engine.finishAt!==null?simProfile.tp*.42:simPowerAt(n);w=Math.max(0,Math.round(w+(w>0?(Math.random()-.5)*simProfile.tp*.13+Math.sin(n*1.7)*simProfile.tp*.035:0)));simEnergy=Math.max(0,Math.min(22000,simEnergy+(w>250?-(w-250):(250-w)*.45)));latestWatts=w;latestHR=Math.round(75+85*Math.min(1,w/simProfile.tp));$('livePower').textContent=w+' W';$('hr').textContent=latestHR+' bpm';recordSecond();if(n===899){simPaused=true;$('simPause').textContent='Resume simulation';setPhase('PEAK_TEST');$('resumeHint').classList.remove('hidden');$('timerLabel').textContent='Get ready';$('timer').textContent='Paused';}else if(n>=900&&n<1500){const k=(n-900)%125; if(k>=10&&k<15){$('timerLabel').textContent='SPRINT!';$('instructions').textContent='SPRINT! '+(k-9)+'/5 seconds';}else if(n>=1414){$('timerLabel').textContent='Recover';$('timer').textContent=clock(n-1414);$('instructions').textContent='Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.';}else if(k<10||k>=120){$('timerLabel').textContent='Get ready';$('instructions').textContent='Get ready: select a gear or resistance level that avoids spinning out.';}else{$('timerLabel').textContent='Recover';$('instructions').textContent=k<25?'SPRINT complete. Recover easily.':'Recover easily before the next sprint.';}}$('next').disabled=true;$('thresholdBegin').disabled=true;if(n>=1500&&engine.finishAt===null){let recovery=n<1680||(n>=1860&&n<1980)||n>=2160;thresholdReady=0;$('timerLabel').textContent=recovery?'Recover':'Threshold effort';$('timer').textContent=clock(n-(n<1680?1500:n<1860?1680:n<1980?1860:1980)+1);$('instructions').textContent=recovery?(n<1680?'Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.':'Recover below threshold. Attempt another effort if you think you can increase TP further. Select Finish threshold assessment if you’ve done your best for today.'):thresholdInstructions; $('thresholdHelp').classList.toggle('hidden',n<1679); $('next').disabled=n<1680; $('next').textContent='Finish threshold assessment';if(n<1680)$('timer').textContent=clock(n-1414);}$('skipHint').classList.toggle('hidden',!(n>=1164&&n<1414));
+function simTick(){if(simPaused||!running)return;try{let n=records.length,w=engine.finishAt!==null?simProfile.tp*.42:simPowerAt(n);w=Math.max(0,Math.round(w+(w>0?(Math.random()-.5)*simProfile.tp*.065+Math.sin(n*1.7)*simProfile.tp*.0175:0)));simEnergy=Math.max(0,Math.min(22000,simEnergy+(w>250?-(w-250):(250-w)*.45)));latestWatts=w;latestHR=Math.round(75+85*Math.min(1,w/simProfile.tp));$('livePower').textContent=w+' W';$('hr').textContent=latestHR+' bpm';recordSecond();if(n===899){simPaused=true;$('simPause').textContent='Resume simulation';setPhase('PEAK_TEST');$('resumeHint').classList.remove('hidden');$('timerLabel').textContent='Get ready';$('timer').textContent='Paused';}else if(n>=900&&n<1500){const k=(n-900)%125; if(k>=10&&k<15){$('timerLabel').textContent='SPRINT!';$('instructions').textContent='SPRINT! '+(k-9)+'/5 seconds';}else if(n>=1414){$('timerLabel').textContent='Recover';$('timer').textContent=clock(n-1414);$('instructions').textContent='Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.';}else if(k<10||k>=120){$('timerLabel').textContent='Get ready';$('instructions').textContent='Get ready: select a gear or resistance level that avoids spinning out.';}else{$('timerLabel').textContent='Recover';$('instructions').textContent=k<25?'SPRINT complete. Recover easily.':'Recover easily before the next sprint.';}}$('next').disabled=true;$('thresholdBegin').disabled=true;if(n>=1500&&engine.finishAt===null){let recovery=n<1680||(n>=1860&&n<1980)||n>=2160;thresholdReady=0;$('timerLabel').textContent=recovery?'Recover':'Threshold effort';$('timer').textContent=clock(n-(n<1680?1500:n<1860?1680:n<1980?1860:1980)+1);$('instructions').textContent=recovery?(n<1680?'Recover fully before beginning the threshold test. Hydrate! Continue when you feel ready.':'Recover below threshold. Attempt another effort if you think you can increase TP further. Select Finish threshold assessment if you’ve done your best for today.'):thresholdInstructions; $('thresholdHelp').classList.toggle('hidden',n<1679); $('next').disabled=n<1680; $('next').textContent='Finish threshold assessment';if(n<1680)$('timer').textContent=clock(n-1414);}$('skipHint').classList.toggle('hidden',!(n>=1164&&n<1414));
  if(n===1679){simPaused=true;$('simPause').textContent='Resume simulation';$('resumeHint').classList.remove('hidden');if(n===1679){$('instructions').textContent=thresholdInstructions;$('thresholdHelp').classList.remove('hidden');}else setPhase(n===0?'WARMUP':'LTP_TEST');}
  if(n===2159&&engine.finishAt===null){simPaused=true;$('simPause').textContent='Resume simulation';$('resumeHint').classList.add('hidden');$('next').disabled=false;$('next').textContent='Finish threshold assessment';$('instructions').textContent='Two simulated failure points recorded. Select Finish threshold assessment to begin cooldown.';say('Threshold effort complete — simulated failure points.');}if(engine.finishAt!==null&&records.length>=engine.finishAt+120){running=false;clearInterval(tickTimer);$('simPause').disabled=true;finishReady(engine.result());say('Simulation complete.');}}catch(e){running=false;clearInterval(tickTimer);$('simPause').disabled=true;say('Simulation stopped: '+e.message);}}
 
