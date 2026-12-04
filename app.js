@@ -1,8 +1,8 @@
 let purpleUntil=0;
 // Xert What's My Signature Companion — personal client, PKCE, Bluetooth Cycling Power Service
-const CLIENT_ID = "";
+let CLIENT_ID = sessionStorage.getItem("xert_hosted_client") || "";
 const API = "https://www.xertonline.com";
-const REDIRECT = location.origin + "/callback";
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
 const SCOPES = "profile activities:write fitness:write";
 const $ = id => document.getElementById(id);
 const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -101,13 +101,14 @@ function saveToken(d) {
     token = d.access_token;
     refreshToken = d.refresh_token;
     expiresAt = Date.now() + (d.expires_in || 3600) * 1000;
-    localStorage.setItem("xert_sig_tokens", JSON.stringify({
+    sessionStorage.setItem("xert_hosted_tokens", JSON.stringify({
         token,
         refreshToken,
         expiresAt
     }));
 }
 async function login() {
+    CLIENT_ID = $("hostClient").value.trim(); if(!CLIENT_ID){say("Enter an authorized Xert client ID first.");return;} sessionStorage.setItem("xert_hosted_client",CLIENT_ID);
     const verifier = random(48)
       , challenge = enc(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))
       , state = random(24);
@@ -133,7 +134,7 @@ async function callback() {
       , err = q.get("error");
     if (!code && !err)
         return;
-    history.replaceState({}, "", "/");
+    history.replaceState({}, "", REDIRECT);
     if (err)
         throw new Error("Xert authorization was not approved: " + err);
     const saved = JSON.parse(sessionStorage.getItem("xert_pkce") || "null");
@@ -494,7 +495,7 @@ $("stop").addEventListener("click", () => {
 $("applyYes").addEventListener("click", () => upload(true));
 $("applyNo").addEventListener("click", () => upload(false));
 $("disconnect").addEventListener("click", () => {
-    localStorage.removeItem("xert_sig_tokens");
+    sessionStorage.removeItem("xert_hosted_tokens");
     token = refreshToken = null;
     expiresAt = 0;
     conn("Disconnected");
@@ -502,14 +503,13 @@ $("disconnect").addEventListener("click", () => {
 }
 );
 (async () => {
-    return;
     try {
         await callback();
     } catch (e) {
         say(e.message)
     }
     try {
-        const saved = JSON.parse(localStorage.getItem("xert_sig_tokens") || "null");
+        const saved = JSON.parse(sessionStorage.getItem("xert_hosted_tokens") || "null");
         if (saved && !token) {
             token = saved.token;
             refreshToken = saved.refreshToken;
@@ -522,7 +522,7 @@ $("disconnect").addEventListener("click", () => {
 }
 )();
 
-let practice=$("practice").checked, sprintStart=0, recoveryUntil=0, previousSprints=0, previousPhase="", thresholdReady=0;
+let practice=false, sprintStart=0, recoveryUntil=0, previousSprints=0, previousPhase="", thresholdReady=0;
 const backupKey="xert_companion_ride_v2";
 function saveRide(){
  if(!records.length || simulation)return;
@@ -565,9 +565,9 @@ function updateGuidance(r,w){
 }
 $("downloadFit").onclick=()=>downloadRide(true);
 $("downloadJson").onclick=()=>downloadRide(false);
-$("practice").onchange=e=>{practice=e.target.checked;};
+
 $("thresholdBegin").onclick=()=>{if(simulation || !running || phase!=="TP_TEST" || !thresholdReady)return; thresholdReady=0; $("thresholdBegin").disabled=true;$("thresholdHelp").classList.remove("hidden");$("instructions").textContent=thresholdInstructions;};
-$("start").addEventListener("click",()=>{if(running)$("practice").disabled=true;});
+
 
 // Explicit ordinary activity upload, independent of signature completion.
 let testUploading=false;
@@ -620,7 +620,7 @@ $("newRide").onclick=()=>{
   clearInterval(tickTimer);tickTimer=null;running=false;
   records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;applySignature=false;fitBlob=null;
   lastSecond=0;lastWatts=0;sprintStart=0;recoveryUntil=0;previousSprints=0;previousPhase="";thresholdReady=0;
-  practice=$("practice").checked;$("practice").disabled=false;
+  practice=false;
   setPhase("WARMUP");
   for(const id of ["watts","mpa","pp","tp","hie","ltp","dialValue","timer"])$(id).textContent="—";
   for(const id of ["rPP","rTP","rHIE","rLTP","resultNote","uploadStatus","testStatus"])$(id).textContent="";
@@ -691,7 +691,7 @@ class DemoEngine {
  delete(){}
 }
 function resetSim(){clearInterval(tickTimer);running=false;if(engine)engine.delete();engine=null;records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;fitBlob=null;previousPhase='';previousSprints=0;sprintStart=0;recoveryUntil=0;thresholdReady=0;simPaused=false;$('resumeHint').classList.add('hidden');simEnergy=22000;simEpoch=Math.floor(Date.now()/1000);$('simPause').textContent='Pause simulation';$('simPause').disabled=true;$('finishCard').classList.add('hidden');$('elapsed').textContent='00:00';$('timer').textContent='—';$('timerLabel').textContent='Phase timer';$('phaseProgress').style.width='0%';$('stop').disabled=true;$('thresholdBegin').disabled=true;for(const id of ['hr','livePower','watts','mpa','tp','pp','hie','ltp','dialValue'])$(id).textContent='—';setPhase('WARMUP');drawPower();$('start').disabled=false;$('simulation').disabled=false;$('connectStatus').textContent='Simulation ready. No connections required.';say('');}
-$('simulation').onchange=()=>{if(running||records.length||testUploading||signatureUploading){$('simulation').checked=simulation;say('Reset the current ride before switching modes.');return;}simulation=$('simulation').checked;$('simControls').classList.toggle('hidden',!simulation);for(const id of ['downloadFit','downloadJson','testUpload','hrConnect','xertConnect','disconnect','practice'])$(id).disabled=simulation; $('bleConnect').disabled=simulation||!EngineClass;if(simulation){resetSim();}else{engine=EngineClass?new EngineClass():null;$('start').disabled=!engine||!characteristic;$('disconnect').disabled=!token;}};
+$('simulation').onchange=()=>{if(running||records.length||testUploading||signatureUploading){$('simulation').checked=simulation;say('Reset the current ride before switching modes.');return;}simulation=$('simulation').checked;$('simControls').classList.toggle('hidden',!simulation);for(const id of ['downloadFit','downloadJson','testUpload','hrConnect','xertConnect','disconnect'])$(id).disabled=simulation; $('bleConnect').disabled=simulation||!EngineClass;if(simulation){resetSim();}else{engine=EngineClass?new EngineClass():null;$('start').disabled=!engine||!characteristic;$('disconnect').disabled=!token;}};
 $('simPause').onclick=()=>{if(!running)return;if(simPaused&&engine.finishAt===null&&records.length+engine.offset>=2160){$('next').click();return;}if(simPaused)$("thresholdHelp").open=false;simPaused=!simPaused;$('simPause').textContent=simPaused?'Resume simulation':'Pause simulation';$('resumeHint').classList.toggle('hidden',!simPaused);};
 const originalStart=startRide;
 startRide=function(){if(simulation){if(running||records.length)return;simProfile=randomProfile();simEnergy=simProfile.hie*1000;engine=new DemoEngine();simEpoch=Math.floor(Date.now()/1000);$('simulation').disabled=true;$('simPause').disabled=false;}originalStart();};
@@ -718,18 +718,22 @@ const baseFinish=finishReady;finishReady=function(r){baseFinish(r);syncView();wi
 for(const id of ["start","stop","newRide","simulation"])$(id).addEventListener("click",()=>{syncView();drawPower();});
 syncView();
 
-$("simulation").checked=true;$("simulation").onchange();$("simulation").disabled=true;const resetPublic=resetSim;resetSim=function(){resetPublic();$("simulation").disabled=true;};syncView();
-
 for(const button of document.querySelectorAll(".metricHelp")){button.addEventListener("click",()=>document.getElementById(button.dataset.help).showModal());}
 
 let audioCtx=null, audioSprint=-Infinity, audioBell=0, wake=null, modeChosen=false;
 function tone(freq,duration,metal=false){if(!audioCtx||!($("soundCues")?.checked ?? true))return;const t=audioCtx.currentTime;for(const ratio of (metal?[1,2.01,2.76,4.12]:[1])){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq*ratio;o.type="sine";g.gain.setValueAtTime(metal?.045/Math.pow(ratio,.8):.13,t);g.gain.exponentialRampToValueAtTime(.001,t+duration/Math.sqrt(ratio));o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+duration);}}
-function audioTick(r,w,increase){if(!($("soundCues")?.checked ?? true))return;const n=records.length;if(r.state==="PEAK_TEST" && w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;tone(850,.12);}else if(r.state==="PEAK_TEST"&&n-audioSprint>=1&&n-audioSprint<=5)tone(n-audioSprint===5?1100:850,n-audioSprint===5?.3:.12);if(increase&&Date.now()-audioBell>=950){audioBell=Date.now();tone(1050,.85,true);}}
+let sprintCueTimer=null;
+function clearSprintCue(){clearTimeout(sprintCueTimer);sprintCueTimer=null;$("sprintOverlay").hidden=true;}
+function sprintCue(){clearSprintCue();let count=5;const step=()=>{if(!running||phase!=="PEAK_TEST"||count===0){clearSprintCue();return;}$("sprintOverlay").hidden=false;$("sprintOverlay").textContent=count;try{tone(count===1?1100:850,simulation?(count===1?.085:.05):(count===1?.85:.12));}catch(e){}count--;sprintCueTimer=setTimeout(step,simulation?100:1000);};step();}
+function audioTick(r,w,increase){const n=records.length;if(r.state==="PEAK_TEST"&&w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;sprintCue();}if(increase&&Date.now()-audioBell>=950){audioBell=Date.now();tone(1050,.85,true);}}
+
 async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
 $("fullToggle").onclick=full;document.addEventListener("fullscreenchange",()=>{$("fullToggle").textContent=document.fullscreenElement?"⤢":"⛶";$("fullToggle").title=document.fullscreenElement?"Exit fullscreen":"Enter fullscreen";$("fullToggle").setAttribute("aria-label",$("fullToggle").title);drawPower();});
 async function keepAwake(){try{if(running&&navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request("screen");}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wake=null;keepAwake();}});
-for(const id of ["practice","simulation"])$(id).addEventListener("change",()=>{modeChosen=true;syncView();});
-const start54=startRide;startRide=function(){if(!true&&!modeChosen&&(simulation||$("practice").checked)&&!confirm(simulation?"Simulation mode is enabled. Continue simulation?":"Practice mode is enabled. Continue without applying a signature?"))return;try{if(($("soundCues")?.checked ?? true)){audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{});}}catch(e){} audioSprint=-Infinity;audioBell=0;start54();if(running){if($("fullStart")?.checked&&!document.fullscreenElement)full();keepAwake();}};
-const sync54=syncView;syncView=function(){sync54();$("modeLabel").textContent=$("simulation").checked?"SIMULATION MODE":$("practice").checked?"PRACTICE MODE":"";if(!running&&wake){wake.release().catch(()=>{});wake=null;}if(!running)$("backupStatus").textContent=records.length?"Recording saved locally":"No samples yet";};
+for(const id of ["simulation"])$(id).addEventListener("change",()=>{modeChosen=true;syncView();});
+const start54=startRide;startRide=function(){if(!false&&!modeChosen&&simulation&&!confirm("Simulation mode is enabled. Continue simulation?"))return;try{if(($("soundCues")?.checked ?? true)){audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{});}}catch(e){} audioSprint=-Infinity;audioBell=0;start54();if(running){if($("fullStart")?.checked&&!document.fullscreenElement)full();keepAwake();}};
+const sync54=syncView;syncView=function(){sync54();$("modeLabel").textContent=$("simulation").checked?"SIMULATION MODE":"";if(!running)clearSprintCue();if(!running&&wake){wake.release().catch(()=>{});wake=null;}if(!running)$("backupStatus").textContent=records.length?"Recording saved locally":"No samples yet";};
 $("newRide").addEventListener("click",()=>{modeChosen=false;syncView();});syncView();
+
+$("hostClient").value=CLIENT_ID;
