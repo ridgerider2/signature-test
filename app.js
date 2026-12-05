@@ -1,6 +1,6 @@
 let purpleUntil=0;
 // Xert What's My Signature Companion — personal client, PKCE, Bluetooth Cycling Power Service
-let CLIENT_ID = sessionStorage.getItem("xert_hosted_client") || "";
+let CLIENT_ID = sessionStorage.getItem("xert_hosted_client") || localStorage.getItem("xert_confirmed_client") || "";
 const API = "https://www.xertonline.com";
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
 const SCOPES = "profile activities:write fitness:write";
@@ -108,7 +108,7 @@ function saveToken(d) {
     }));
 }
 async function login() {
-    CLIENT_ID = $("hostClient").value.trim(); if(!CLIENT_ID){say("Enter an authorized Xert client ID first.");return;} sessionStorage.setItem("xert_hosted_client",CLIENT_ID);
+    CLIENT_ID = $("hostClient").value.trim(); if(!/^xa_[A-Za-z0-9]+$/.test(CLIENT_ID)){say("Enter your My App ID beginning with xa_, not the xk_ Client Key.");return;} if(CLIENT_ID!==localStorage.getItem("xert_confirmed_client")){sessionStorage.removeItem("xert_hosted_tokens");} sessionStorage.setItem("xert_hosted_client",CLIENT_ID);
     const verifier = random(48)
       , challenge = enc(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))
       , state = random(24);
@@ -172,6 +172,8 @@ async function connected() {
     const xert = await loadXert();
     EngineClass = xert.WmsigEngine;
     if(!simulation) engine = new EngineClass();
+    localStorage.setItem("xert_confirmed_client", CLIENT_ID);
+    $("hostConfig").hidden = true;
     conn("Xert connected");
     $("connectStatus").textContent = simulation ? "Simulation ready. No connections required." : characteristic ? "Ready to start ride." : "Pair your power meter.";
     $("start").disabled = simulation ? running || records.length > 0 : !characteristic;
@@ -737,3 +739,8 @@ const sync54=syncView;syncView=function(){sync54();$("modeLabel").textContent=$(
 $("newRide").addEventListener("click",()=>{modeChosen=false;syncView();});syncView();
 
 $("hostClient").value=CLIENT_ID;
+
+$("redirectText").value=REDIRECT;
+$("hostConfig").hidden=!!localStorage.getItem("xert_confirmed_client") && CLIENT_ID===localStorage.getItem("xert_confirmed_client");
+$("configToggle").onclick=()=>{$("hostConfig").hidden=!$("hostConfig").hidden;};
+$("copyRedirect").onclick=async()=>{try{await navigator.clipboard.writeText(REDIRECT);$("copyRedirect").textContent="Copied";}catch(e){$("redirectText").select();say("Copy the selected redirect address manually.");}};
