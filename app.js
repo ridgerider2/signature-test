@@ -108,8 +108,13 @@ function saveToken(d) {
         expiresAt
     }));
 }
+function connectionError(message="") {
+    $("connectionError").textContent = message ? " · " + message : "";
+    if(message) { conn("Not connected"); $("connectStatus").textContent=""; }
+}
 async function login() {
-    CLIENT_ID = $("hostClient").value.trim(); if(!/^xa_[A-Za-z0-9]+$/.test(CLIENT_ID)){say("Enter your My App ID beginning with xa_, not the xk_ Client Key.");return;} if(CLIENT_ID!==localStorage.getItem("xert_confirmed_client")){sessionStorage.removeItem("xert_hosted_tokens");} sessionStorage.setItem("xert_hosted_client",CLIENT_ID);
+    connectionError();
+    CLIENT_ID = $("hostClient").value.trim(); if(!/^xa_[A-Za-z0-9]+$/.test(CLIENT_ID)){connectionError("Enter your My App ID beginning with xa_, not the xk_ Client Key.");return;} if(CLIENT_ID!==localStorage.getItem("xert_confirmed_client")){sessionStorage.removeItem("xert_hosted_tokens");} sessionStorage.setItem("xert_hosted_client",CLIENT_ID);
     const verifier = random(48)
       , challenge = enc(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))
       , state = random(24);
@@ -163,6 +168,7 @@ async function callback() {
     await connected();
 }
 async function connected() {
+    connectionError();
     conn("Connecting to Xert…");
     $("connectStatus").textContent = "";
     $("bleConnect").disabled = simulation;
@@ -449,7 +455,7 @@ function makeFit(rows) {
         type: "application/vnd.ant.fit"
     });
 }
-$("xertConnect").addEventListener("click", () => login().catch(e => say(e.message)));
+$("xertConnect").addEventListener("click", () => login().catch(e => connectionError(e.message)));
 $("bleConnect").addEventListener("click", () => connectBLE().catch(e => say(e.message)));
 $("start").addEventListener("click", () => {
     try {
@@ -503,6 +509,7 @@ $("disconnect").addEventListener("click", () => {
     sessionStorage.removeItem("xert_hosted_tokens");
     token = refreshToken = null;
     expiresAt = 0;
+    connectionError();
     conn("Disconnected");
     $("connectStatus").textContent = "Local token removed. You can also revoke this app under Xert → Integrations → Connected Apps.";
 }
@@ -511,7 +518,7 @@ $("disconnect").addEventListener("click", () => {
     try {
         await callback();
     } catch (e) {
-        say(e.message)
+        connectionError(e.message)
     }
     try {
         const saved = JSON.parse(sessionStorage.getItem("xert_hosted_tokens") || "null");
@@ -522,7 +529,7 @@ $("disconnect").addEventListener("click", () => {
             await connected();
         }
     } catch (e) {
-        say("Xert reconnect needed: " + e.message)
+        connectionError("Xert reconnect needed: " + e.message)
     }
 }
 )();

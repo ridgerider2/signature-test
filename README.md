@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.13
+# Signature Test by Ridge Rider — v5.14
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -44,6 +44,11 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 ## Public review and feedback
 
 Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
+
+### v5.14 changes
+
+- Connection errors now appear beside the connection status in Setup.
+- Suggested Strategies dialog heading clarifies that the strategies are for the threshold phase.
 
 ### v5.13 changes
 
