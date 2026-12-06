@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.11
+# Signature Test by Ridge Rider — v5.12
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -44,6 +44,12 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 ## Public review and feedback
 
 Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
+
+### v5.12 changes
+
+- Compact illustrative power charts in Suggested Strategies.
+- Revised metallic threshold increase bell and compact demo controls.
+- Clear threshold status on the demonstration review screen.
 
 ### v5.11 changes
 

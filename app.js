@@ -321,6 +321,7 @@ function startRide() {
     say("Recording started. Ride easily during warm-up; continue when ready.");
 }
 function finishReady(r) {
+    if(simulation) say("");
     $("validation").textContent="";
     saveRide();
     if(!simulation) downloadRide(false);
@@ -599,7 +600,7 @@ $("testUpload").onclick=async()=>{
 
 // Reset only ride state; preserve authorization and Bluetooth subscription.
 $("newRide").onclick=()=>{
- if(simulation){if(running){say("Exit demonstration first.");return;} resetSim();return;}
+ if(simulation){if(running){say("Exit demo first.");return;} resetSim();return;}
  if(resetting || testUploading || signatureUploading){say("Wait for the current operation to finish.");return;}
  if(running){say("Stop recording before starting a new ride.");return;}
  if(!EngineClass || !token){say("Connect Xert first.");return;}
@@ -730,10 +731,12 @@ for(const button of document.querySelectorAll(".metricHelp")){button.addEventLis
 
 let audioCtx=null, audioSprint=-Infinity, audioBell=0, wake=null, modeChosen=false;
 function tone(freq,duration,metal=false){if(!audioCtx||!($("soundCues")?.checked ?? true))return;const t=audioCtx.currentTime;for(const ratio of (metal?[1,2.01,2.76,4.12]:[1])){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq*ratio;o.type="sine";g.gain.setValueAtTime(metal?.045/Math.pow(ratio,.8):.13,t);g.gain.exponentialRampToValueAtTime(.001,t+duration/Math.sqrt(ratio));o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+duration);}}
+// Synthesized bell partials measured approximately from the reference recording.
+function bellStrike(){if(!audioCtx||!($('soundCues')?.checked ?? true))return;const t=audioCtx.currentTime;for(const [f,a,d] of [[778,.018,.65],[1546,.10,.55],[1727,.065,.45],[2842,.045,.28],[4119,.018,.14],[5482,.012,.09]]){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+d+.01);}}
 let sprintCueTimer=null;
 function clearSprintCue(){clearTimeout(sprintCueTimer);sprintCueTimer=null;$("sprintOverlay").hidden=true;}
 function sprintCue(){clearSprintCue();let count=5;const step=()=>{if(!running||phase!=="PEAK_TEST"||count===0){clearSprintCue();return;}$("sprintOverlay").hidden=false;$("sprintOverlay").textContent=count;try{tone(count===1?1100:850,(count===1?.85:.12));}catch(e){}count--;sprintCueTimer=setTimeout(step,1000);};step();}
-function audioTick(r,w,increase){const n=records.length;if(!simulation&&r.state==="PEAK_TEST"&&w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;sprintCue();}if(increase&&Date.now()-audioBell>=950){audioBell=Date.now();tone(1050,.85,true);}}
+function audioTick(r,w,increase){const n=records.length;if(!simulation&&r.state==="PEAK_TEST"&&w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;sprintCue();}if(increase&&Date.now()-audioBell>=950){audioBell=Date.now();bellStrike();}}
 
 async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
 $("fullToggle").onclick=full;document.addEventListener("fullscreenchange",()=>{$("fullToggle").textContent=document.fullscreenElement?"⤢":"⛶";$("fullToggle").title=document.fullscreenElement?"Exit fullscreen":"Enter fullscreen";$("fullToggle").setAttribute("aria-label",$("fullToggle").title);drawPower();});
