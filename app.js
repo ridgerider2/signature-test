@@ -29,7 +29,7 @@ let records = []
   , fitBlob = null;
 
 function say(s) {
-    $("status").textContent = s
+    $("status").textContent = simulation && !/stopped:|unavailable:|cannot be exported/i.test(s) ? "" : s
 }
 function conn(s) {
     $("connection").textContent = s
@@ -39,6 +39,7 @@ function showNum(id, v, suffix="") {
 }
 function setPhase(p) {
     const changed=phase!==p; phase = p;
+    if(changed){say("");$("effortNote").textContent="";}
     if(changed){const el=$("phaseTitle");el.classList.remove("phaseFlash");void el.offsetWidth;el.classList.add("phaseFlash");}
     $("thresholdHelp").classList.add("hidden");
     $("prelimHint").classList.add("hidden");
@@ -52,7 +53,7 @@ function setPhase(p) {
         WARMUP: ["Warm-up", "Ride easily while you get settled. When ready, begin the ten-minute lower-threshold assessment."],
         LTP_TEST: ["Lower threshold test", "Over the next ten minutes, gradually increase to the hardest effort at which you can still talk comfortably without gasping. Hold it steady for the final three minutes. The test advances automatically when successful."],
         PEAK_TEST: ["Peak power sprints", "Complete five all-out five-second sprints, with a couple of minutes of recovery between efforts. After the final sprint, continue to the threshold test."],
-        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
+        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = watt bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
         COOLDOWN: ["Cool-down", "Ride easily. Review your signature and choose whether to apply it when uploading to Xert."]
     };
     $("phaseTitle").textContent = names[p]?.[0] || p;
@@ -321,7 +322,8 @@ function startRide() {
     say("Recording started. Ride easily during warm-up; continue when ready.");
 }
 function finishReady(r) {
-    if(simulation) say("");
+    say("");
+    $("effortNote").textContent="";
     $("validation").textContent="";
     saveRide();
     if(!simulation) downloadRide(false);
@@ -637,7 +639,7 @@ $("newRide").onclick=()=>{
  finally{resetting=false;}
 };
 
-const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
+const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = watt bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
 let hrTime=0, hrDevice=null;
 $("hrConnect").onclick=async()=>{
  try {
@@ -703,7 +705,7 @@ let demoSnapshot=null, demoLastSprint=0, demoStep=0;
 const demoEnds=[300,900,1165,1680,2160,2280];
 const demoPhases=["WARMUP","LTP_TEST","PEAK_TEST","TP_TEST","TP_TEST","COOLDOWN"];
 let cooldownHold=0;
-const demoText=["Warm-up: ride easily until ready to begin the lower threshold assessment.","Lower threshold: ride at a steady intensity at which you can still talk comfortably without gasping. The actual assessment takes ten minutes.","Sprint assessment: complete up to five maximal five-second sprints, recovering between them. You may skip remaining sprints after the third.","Recover fully before beginning the threshold test. Hydrate! A preliminary fitness signature has been established.",thresholdInstructions,"Cool-down: ride easily before reviewing your fitness signature."];
+const demoText=["Warm-up: ride easily until ready to begin the lower threshold assessment.","Lower threshold: ride at a steady intensity at which you can still talk comfortably without gasping. The actual assessment takes ten minutes.","Sprint assessment: complete up to five maximal five-second sprints, recovering between them. You may skip remaining sprints after the third if you've done your best already.","Recover fully before beginning the threshold test. Hydrate! A preliminary fitness signature has been established.",thresholdInstructions,"Cool-down: ride easily before reviewing your fitness signature."];
 function demoCapture(){demoSnapshot={records:records.slice(),engine:{...engine},step:demoStep,raised,previousPhase,previousSprints};}
 function demoPause(){simPaused=true;$("simPause").disabled=false;$("simPause").textContent="Continue";$("demoReplay").hidden=false;$("resumeHint").classList.remove("hidden");$("instructions").textContent=demoText[demoStep];if(demoStep===2){$("skipHint").classList.remove("hidden");$("next").disabled=false;$("next").textContent="Skip remaining sprints";$("simPause").disabled=true;$("resumeHint").classList.add("hidden");}if(demoStep===3)openStrategies();}
 function demoSample(){let n=records.length,w=simPowerAt(n);if(n>=2160)w=simProfile.tp*.42;w=Math.max(0,Math.round(w+(Math.random()-.5)*simProfile.tp*.065+Math.sin(n*1.7)*simProfile.tp*.0175));latestWatts=w;latestHR=Math.round(75+85*Math.min(1,w/simProfile.tp));$("livePower").textContent=w+" W";$("hr").textContent=latestHR+" bpm";recordSecond();}
@@ -756,13 +758,13 @@ $("copyRedirect").onclick=async()=>{try{await navigator.clipboard.writeText(REDI
 
 function demoExit(){closeStrategies();clearInterval(tickTimer);clearSprintCue();running=false;resetSim();$("simulation").checked=false;$("simulation").dispatchEvent(new Event("change"));$("finishCard").classList.add("hidden");$("connectStatus").textContent=token?(characteristic?"Ready to start ride.":"Pair your power meter."):"Connect to Xert to begin.";syncView();}
 $("demoStart").onclick=()=>{if(running||records.length)return;$("simulation").checked=true;$("simulation").dispatchEvent(new Event("change"));demoStep=0;cooldownHold=0;demoLastSprint=0;startRide();demoCapture();$("instructions").textContent=demoText[0];syncView();};
-function advanceDemo(){if(!running||!simPaused)return;closeStrategies();if(demoStep===2)engine.skippedCount=3;demoStep++;if(demoStep===5){engine.finalTP=simProfile.tp;engine.finishAt=records.length;cooldownHold=0;}engine.state=demoPhases[demoStep];setPhase(engine.state);simPaused=false;demoCapture();$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;$("next").disabled=true;$("instructions").textContent=demoText[demoStep];}
+function advanceDemo(){if(!running||!simPaused)return;say("");closeStrategies();if(demoStep===2)engine.skippedCount=3;demoStep++;if(demoStep===5){engine.finalTP=simProfile.tp;engine.finishAt=records.length;cooldownHold=0;}engine.state=demoPhases[demoStep];setPhase(engine.state);simPaused=false;demoCapture();$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;$("next").disabled=true;$("instructions").textContent=demoText[demoStep];}
 $("simPause").onclick=()=>{if(demoStep!==2)advanceDemo();};
-$("demoReplay").onclick=()=>{if(!simPaused||!demoSnapshot)return;clearSprintCue();records=demoSnapshot.records.slice();Object.assign(engine,demoSnapshot.engine);demoStep=demoSnapshot.step;closeStrategies();setPhase(demoPhases[demoStep]);raised=demoSnapshot.raised;previousPhase=demoSnapshot.previousPhase;previousSprints=demoSnapshot.previousSprints;audioSprint=-Infinity;demoLastSprint=0;purpleUntil=0;simPaused=false;$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;drawPower();};
+$("demoReplay").onclick=()=>{if(!simPaused||!demoSnapshot)return;say("");clearSprintCue();records=demoSnapshot.records.slice();Object.assign(engine,demoSnapshot.engine);demoStep=demoSnapshot.step;closeStrategies();setPhase(demoPhases[demoStep]);raised=demoSnapshot.raised;previousPhase=demoSnapshot.previousPhase;previousSprints=demoSnapshot.previousSprints;audioSprint=-Infinity;demoLastSprint=0;purpleUntil=0;simPaused=false;$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;drawPower();};
 $("demoExit").onclick=demoExit;
 const oldSync=syncView;syncView=function(){oldSync();$("demoExit").hidden=!simulation;$("stop").hidden=simulation;$("restartView").textContent=simulation?"Return to setup":"New ride / Reset";for(const id of ["applyNo","applyYes"])$(id).hidden=simulation;};
 $("restartView").onclick=()=>{if(simulation)demoExit();else{$("newRide").click();syncView();}};
 
-function openStrategies(){const d=$("strategiesDialog");if(!d.open)d.showModal();}
+function openStrategies(){const d=$("strategiesDialog");if(!d.open)d.showModal();d.focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0;});}
 function closeStrategies(){const d=$("strategiesDialog");if(d.open)d.close();}
 $("setupStrategies").onclick=openStrategies;$("thresholdHelp").onclick=openStrategies;
