@@ -44,31 +44,3 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 ## Public review and feedback
 
 Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
-
-### v5.16 changes
-
-- Removed redundant demonstration prompts; Suggested Strategies opens only on request during the demo.
-- Threshold TP-increase message appears beside the dial, above the controls.
-- Updated demo introduction and JavaScript cache version.
-
-### v5.15 changes
-
-- User Guide links in Setup and Review.
-- Fullscreen controls hidden where unavailable; Bluetooth compatibility notice.
-- Threshold effort status beside the dial.
-- Shortened final effort in the 30/15 example chart.
-
-### v5.14 changes
-
-- Connection errors now appear beside the connection status in Setup.
-- Suggested Strategies dialog heading clarifies that the strategies are for the threshold phase.
-
-### v5.13 changes
-
-- Compact illustrative power charts in Suggested Strategies.
-- Revised metallic threshold increase bell and compact demo controls.
-- Clear threshold status on the demonstration review screen.
-
-### v5.11 changes
-
-Three-sprint demonstration with explicit skip, synchronized phase titles and instructions, replay phase restoration, Suggested Strategies dialog accessible before testing and at threshold recovery, revised partial-recovery wording, and four extra seconds to read cool-down before automatic review.
