@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.17
+# Signature Test by Ridge Rider — v5.18
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -35,7 +35,7 @@ This is a strenuous maximal-effort assessment. Test only when healthy, rested an
 
 ## Results, uploads and backups
 
-Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. To check read permissions without another ride, disconnect and reconnect Xert, then select **Verify existing activity** on Setup and paste an existing Xert activity URL. This is read-only. The demonstration never uploads.
+Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow and locks the resulting fitness signature on that activity. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. To check read permissions without another ride, disconnect and reconnect Xert, then select **Verify existing activity** on Setup and paste an existing Xert activity URL. This is read-only. The demonstration never uploads.
 
 ## Privacy and hosting
 
@@ -43,4 +43,4 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 
 ## Public review and feedback
 
-Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
+Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the signature-application workflow has been tested by the developer, but not all browser/device combinations have been validated.

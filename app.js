@@ -3,7 +3,7 @@ let purpleUntil=0;
 let CLIENT_ID = sessionStorage.getItem("xert_hosted_client") || localStorage.getItem("xert_confirmed_client") || "";
 const API = "https://www.xertonline.com";
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
-const SCOPES = "profile activities:read activities:write fitness:write";
+const SCOPES = "profile activities:read activities:write fitness:write training:read";
 const $ = id => document.getElementById(id);
 const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const random = n => enc(crypto.getRandomValues(new Uint8Array(n)));
