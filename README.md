@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.15
+# Signature Test by Ridge Rider — v5.16
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -44,6 +44,12 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 ## Public review and feedback
 
 Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
+
+### v5.16 changes
+
+- Removed redundant demonstration prompts; Suggested Strategies opens only on request during the demo.
+- Threshold TP-increase message appears beside the dial, above the controls.
+- Updated demo introduction and JavaScript cache version.
 
 ### v5.15 changes
 
