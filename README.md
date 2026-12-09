@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.16
+# Signature Test by Ridge Rider — v5.17
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -20,7 +20,7 @@ After successful authorization the app remembers your App ID in this browser and
 
 ## Equipment and compatibility
 
-Use a safe stationary cycling setup, a charged compatible Bluetooth power meter or trainer broadcasting Cycling Power Service, and a browser supporting Web Bluetooth over HTTPS. Recommended for actual assessments: Chrome or Edge on Windows or macOS, Chrome on Chromebook or Android, subject to hardware and OS support. iPhone and iPad are not supported for actual assessments, including Chrome on iOS, because standard iOS browsers lack Web Bluetooth. Safari is not supported for actual assessments. The guided demonstration does not require Bluetooth. Close other applications that monopolize the sensor connection. Fullscreen and screen wake lock depend on browser support. Enable sound cues and keep the app in the foreground.
+Use a safe stationary cycling setup, a charged compatible Bluetooth power meter or trainer broadcasting Cycling Power Service, and a browser supporting Web Bluetooth over HTTPS. Recommended for actual assessments: Chrome or Edge on Windows or macOS, Chrome on Chromebook, Chrome or Edge on Android, subject to hardware and OS support. iPhone and iPad are not supported for actual assessments, including Chrome on iOS, because standard iOS browsers lack Web Bluetooth. Safari is not supported for actual assessments. The guided demonstration does not require Bluetooth. Close other applications that monopolize the sensor connection. Fullscreen and screen wake lock depend on browser support. Enable sound cues and keep the app in the foreground.
 
 ## Assessment overview
 
@@ -35,7 +35,7 @@ This is a strenuous maximal-effort assessment. Test only when healthy, rested an
 
 ## Results, uploads and backups
 
-Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. The demonstration never uploads.
+Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. To check read permissions without another ride, disconnect and reconnect Xert, then select **Verify existing activity** on Setup and paste an existing Xert activity URL. This is read-only. The demonstration never uploads.
 
 ## Privacy and hosting
 

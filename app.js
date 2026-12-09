@@ -3,11 +3,14 @@ let purpleUntil=0;
 let CLIENT_ID = sessionStorage.getItem("xert_hosted_client") || localStorage.getItem("xert_confirmed_client") || "";
 const API = "https://www.xertonline.com";
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
-const SCOPES = "profile activities:write fitness:write";
+const SCOPES = "profile activities:read activities:write fitness:write";
 const $ = id => document.getElementById(id);
 const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const random = n => enc(crypto.getRandomValues(new Uint8Array(n)));
 let EngineClass = null, resetting = false, signatureUploading = false;
+const acceptedRides = new Set();
+function acceptedRide(t){return acceptedRides.has(t)||localStorage.getItem("xert_accepted_"+t)==="1";}
+function markAccepted(t){acceptedRides.add(t);try{localStorage.setItem("xert_accepted_"+t,"1");}catch(e){} $("applyYes").disabled=$("applyNo").disabled=$("testUpload").disabled=true;}
 let token = null
   , refreshToken = null
   , expiresAt = 0
@@ -333,7 +336,7 @@ function finishReady(r) {
     $("validation").textContent="";
     saveRide();
     if(!simulation) downloadRide(false);
-    $("applyYes").disabled = $("applyNo").disabled = practice || simulation;
+    $("applyYes").disabled = $("applyNo").disabled = practice || simulation || (records.length && acceptedRide(records[0].t));
     $("finishCard").classList.remove("hidden");
     $("next").disabled = true;
     $("stop").disabled = true;
@@ -347,7 +350,9 @@ async function upload(apply) {
     if (simulation) { say("Demonstration uploads are disabled."); return; }
     if (practice) { say("Practice mode: upload blocked."); return; }
     if (signatureUploading || testUploading || resetting) return;
+    if(records.length && acceptedRide(records[0].t)) return;
     signatureUploading = true;
+    let accepted=false;
     try {
         if (!records.length)
             throw new Error("No ride samples to upload.");
@@ -372,11 +377,12 @@ async function upload(apply) {
             method: "POST",
             body: form
         });
+        accepted=true; markAccepted(records[0].t);
         $("uploadStatus").textContent = "Upload accepted; waiting for server replay…";
         await verifyUpload(d,r,apply);
         $("applyYes").disabled = $("applyNo").disabled = true;
     } catch (e) {
-        $("uploadStatus").textContent = "Upload error: " + e.message;
+        $("uploadStatus").textContent = accepted ? "Upload accepted. Verification error: " + e.message + ". Check Xert; do not upload again." : "Upload error: " + e.message + ". Check Xert before retrying.";
     } finally { signatureUploading = false; }
 }
 async function verifyUpload(d,r,apply){
@@ -591,6 +597,7 @@ $("testUpload").onclick=async()=>{
  try{
  const b=records.length?{records,marks,lastResult,practice}:JSON.parse(localStorage.getItem(backupKey)||"null");
  if(!b?.records?.length)throw new Error("No recorded ride available.");
+ if(acceptedRide(b.records[0].t)){status.textContent="This recording has already been accepted by Xert.";return;}
  if(!confirm("Upload "+b.records.length+" samples as an ordinary Xert activity? No signature update is explicitly requested, but normal Xert analysis may affect fitness history. Check Xert before retrying to avoid duplicates."))return;
  testUploading=true;$("testUpload").disabled=true;
  const blob=makeFit(b.records), name=`Xert-test-${b.records[0].t}`;
@@ -601,6 +608,7 @@ $("testUpload").onclick=async()=>{
  const form=new FormData();form.append("file",blob,name+".fit");form.append("external_id","ridge-ordinary-"+b.records[0].t);
  await ensureToken();
  const response=await fetch(API+"/oauth/v2/upload",{method:"POST",headers:{Authorization:`Bearer ${token}`},body:form});
+ if(response.ok)markAccepted(b.records[0].t);
  const body=await response.text();
  status.textContent=response.ok?"Upload accepted. Check Xert for processing results before retrying.":`Upload failed (HTTP ${response.status}). Backup retained.`;status.title=body;
  }catch(e){status.textContent="Test upload error: "+e.message+". Check Xert before retrying.";}
@@ -630,7 +638,7 @@ $("newRide").onclick=()=>{
   if(engine)engine.delete();
   engine=fresh;fresh=null;
   clearInterval(tickTimer);tickTimer=null;running=false;
-  records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;applySignature=false;fitBlob=null;
+  records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;applySignature=false;fitBlob=null;$("testUpload").disabled=false;$("validation").textContent="";
   lastSecond=0;lastWatts=0;sprintStart=0;recoveryUntil=0;previousSprints=0;previousPhase="";thresholdReady=0;
   practice=false;
   setPhase("WARMUP");
@@ -779,3 +787,17 @@ $("restartView").onclick=()=>{if(simulation)demoExit();else{$("newRide").click()
 function openStrategies(){const d=$("strategiesDialog");if(!d.open)d.showModal();d.focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0;});}
 function closeStrategies(){const d=$("strategiesDialog");if(d.open)d.close();}
 $("setupStrategies").onclick=openStrategies;$("thresholdHelp").onclick=openStrategies;
+
+// Read-only diagnostic for an existing activity; never posts ride data.
+$("verifyExisting").onclick=async()=>{
+ const out=$("verifyExistingStatus"), button=$("verifyExisting");
+ if(!token){out.textContent="Connect Xert first.";return;}
+ const raw=prompt("Paste the Xert activity URL or activity ID:");if(!raw)return;
+ let id=raw.trim();
+ if(id.startsWith("https://www.xertonline.com/activities/"))id=id.split("/activities/")[1].split(/[?#/]/)[0];
+ if(!/^[a-zA-Z0-9_-]+$/.test(id)){out.textContent="Invalid activity URL or ID.";return;}
+ button.disabled=true;out.textContent="Checking read permissions…";
+ try{await api("/oauth/v2/activity/"+encodeURIComponent(id));out.textContent="Activity read successful.";
+ try{await api("/oauth/v2/training_info");out.textContent+=" Current fitness information read successful. No upload or signature change performed.";}catch(e){out.textContent+=" Fitness information read failed: "+e.message;}}
+ catch(e){out.textContent="Activity read failed: "+e.message;}finally{button.disabled=false;}
+};
