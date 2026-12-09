@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.14
+# Signature Test by Ridge Rider — v5.15
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -20,7 +20,7 @@ After successful authorization the app remembers your App ID in this browser and
 
 ## Equipment and compatibility
 
-Use a safe stationary cycling setup, a charged compatible Bluetooth power meter or trainer broadcasting Cycling Power Service, and a browser supporting Web Bluetooth over HTTPS. Chrome or Edge on Windows, macOS or Android are reasonable starting points; hardware and OS support vary. Standard iPhone/iPad browsers generally do not support Web Bluetooth. The guided demonstration does not require Bluetooth. Close other applications that monopolize the sensor connection. Fullscreen and screen wake lock depend on browser support. Enable sound cues and keep the app in the foreground.
+Use a safe stationary cycling setup, a charged compatible Bluetooth power meter or trainer broadcasting Cycling Power Service, and a browser supporting Web Bluetooth over HTTPS. Recommended for actual assessments: Chrome or Edge on Windows or macOS, Chrome on Chromebook or Android, subject to hardware and OS support. iPhone and iPad are not supported for actual assessments, including Chrome on iOS, because standard iOS browsers lack Web Bluetooth. Safari is not supported for actual assessments. The guided demonstration does not require Bluetooth. Close other applications that monopolize the sensor connection. Fullscreen and screen wake lock depend on browser support. Enable sound cues and keep the app in the foreground.
 
 ## Assessment overview
 
@@ -44,6 +44,13 @@ The app is hosted as static files on GitHub Pages. Actual authorization uses Xer
 ## Public review and feedback
 
 Please report your device, OS, browser, app version, sensor type and the phase or action involved. Screenshots are useful; redact credentials and personal information. Feedback on the guided demonstration, instructions, mobile layout, audio cues and actual test experience is welcome. This release is experimental; the dedicated signature-application workflow and all browser/device combinations have not been independently validated.
+
+### v5.15 changes
+
+- User Guide links in Setup and Review.
+- Fullscreen controls hidden where unavailable; Bluetooth compatibility notice.
+- Threshold effort status beside the dial.
+- Shortened final effort in the 30/15 example chart.
 
 ### v5.14 changes
 

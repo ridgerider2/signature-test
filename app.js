@@ -39,7 +39,7 @@ function showNum(id, v, suffix="") {
 }
 function setPhase(p) {
     const changed=phase!==p; phase = p;
-    if(changed){say("");$("effortNote").textContent="";}
+    if(changed){say("");$("effortNote").textContent="";$("effortNote").hidden=true;}
     if(changed){const el=$("phaseTitle");el.classList.remove("phaseFlash");void el.offsetWidth;el.classList.add("phaseFlash");}
     $("thresholdHelp").classList.add("hidden");
     $("prelimHint").classList.add("hidden");
@@ -171,7 +171,7 @@ async function connected() {
     connectionError();
     conn("Connecting to Xert…");
     $("connectStatus").textContent = "";
-    $("bleConnect").disabled = simulation;
+    $("bleConnect").disabled = simulation || !navigator.bluetooth;
     $("disconnect").disabled = false;
     await ensureToken();
     const sdkInfo = await api("/oauth/v2/sdk");
@@ -188,7 +188,7 @@ async function connected() {
 }
 async function connectBLE() {
     if (!navigator.bluetooth)
-        throw new Error("Web Bluetooth is unavailable. Use desktop Chrome or Edge on localhost.");
+        throw new Error("Web Bluetooth is unavailable. Use Chrome or Edge on a supported desktop or Android device.");
     device = await navigator.bluetooth.requestDevice({
         filters: [{
             services: ["cycling_power"]
@@ -197,7 +197,7 @@ async function connectBLE() {
     });
     device.addEventListener("gattserverdisconnected", () => {
         characteristic = null;
-        $("bleConnect").disabled = simulation;
+        $("bleConnect").disabled = simulation || !navigator.bluetooth;
         if(running && !simulation){running=false;clearInterval(tickTimer);saveRide();}
         $("deviceName").textContent = "Power meter disconnected";
         $("start").disabled = true;
@@ -260,11 +260,11 @@ function recordSecond() {
     const increasing=r.state === "TP_TEST" && Date.now()<purpleUntil;
     $("dial").style.setProperty("--dialColor",increasing?"#9333ea":f<.5?"#68c88c":f<.75?"#e4c64f":"#f16d6d");
     $("effortNote").textContent=r.state!=="TP_TEST"?"Effort dial is for threshold testing.":increasing?"Max effort: you are raising your TP":r.stalled?"Recovered — try again or finish.":f>=.99?"At or near MPA":"";
+    $("effortNote").hidden=r.state!=="TP_TEST";
     $("tpMetric").classList.toggle("raising",increasing);
     $("dialTP").classList.toggle("raising",increasing);
     if (increaseEvent) {
         raised = r.raises;
-        say("Max effort: you are raising your threshold power.");
     }
     if (r.state === "LTP_TEST" && r.timeLeft != null) {
         $("timer").textContent = clock(r.timeLeft);
@@ -329,7 +329,7 @@ function startRide() {
 }
 function finishReady(r) {
     say("");
-    $("effortNote").textContent="";
+    $("effortNote").textContent="";$("effortNote").hidden=true;
     $("validation").textContent="";
     saveRide();
     if(!simulation) downloadRide(false);
@@ -704,7 +704,7 @@ class DemoEngine {
  delete(){}
 }
 function resetSim(){clearInterval(tickTimer);running=false;if(engine)engine.delete();engine=null;records=[];marks=[];lastResult=null;raised=0;purpleUntil=0;fitBlob=null;previousPhase='';previousSprints=0;sprintStart=0;recoveryUntil=0;thresholdReady=0;simPaused=false;$('resumeHint').classList.add('hidden');simEnergy=22000;simEpoch=Math.floor(Date.now()/1000);$('simPause').textContent='Continue';$('simPause').disabled=true;$('finishCard').classList.add('hidden');$('elapsed').textContent='00:00';$('timer').textContent='—';$('timerLabel').textContent='Phase timer';$('phaseProgress').style.width='0%';$('stop').disabled=true;$('thresholdBegin').disabled=true;for(const id of ['hr','livePower','watts','mpa','tp','pp','hie','ltp','dialValue'])$(id).textContent='—';setPhase('WARMUP');drawPower();$('start').disabled=false;$('simulation').disabled=false;$('connectStatus').textContent='Ready to begin demonstration. No connections required.';say('');}
-$('simulation').onchange=()=>{if(running||records.length||testUploading||signatureUploading){$('simulation').checked=simulation;say('Reset the current ride before switching modes.');return;}simulation=$('simulation').checked;$('simControls').classList.toggle('hidden',!simulation);for(const id of ['downloadFit','downloadJson','testUpload','hrConnect','xertConnect','disconnect'])$(id).disabled=simulation; $('bleConnect').disabled=simulation||!EngineClass;if(simulation){resetSim();}else{engine=EngineClass?new EngineClass():null;$('start').disabled=!engine||!characteristic;$('disconnect').disabled=!token;}};
+$('simulation').onchange=()=>{if(running||records.length||testUploading||signatureUploading){$('simulation').checked=simulation;say('Reset the current ride before switching modes.');return;}simulation=$('simulation').checked;$('simControls').classList.toggle('hidden',!simulation);for(const id of ['downloadFit','downloadJson','testUpload','hrConnect','xertConnect','disconnect'])$(id).disabled=simulation; $('bleConnect').disabled=simulation||!EngineClass||!navigator.bluetooth;if(simulation){resetSim();}else{engine=EngineClass?new EngineClass():null;$('start').disabled=!engine||!characteristic;$('disconnect').disabled=!token;}};
 $('simPause').onclick=()=>{if(!running)return;if(simPaused&&engine.finishAt===null&&records.length+engine.offset>=2160){$('next').click();return;}if(simPaused)closeStrategies();simPaused=!simPaused;$('simPause').textContent=simPaused?'Continue':'Continue';$('resumeHint').classList.toggle('hidden',!simPaused);};
 const originalStart=startRide;
 startRide=function(){if(simulation){if(running||records.length)return;simProfile=randomProfile();simEnergy=simProfile.hie*1000;engine=new DemoEngine();simEpoch=Math.floor(Date.now()/1000);$('simulation').disabled=true;$('simPause').disabled=false;}originalStart();};
@@ -747,7 +747,11 @@ function clearSprintCue(){clearTimeout(sprintCueTimer);sprintCueTimer=null;$("sp
 function sprintCue(){clearSprintCue();let count=5;const step=()=>{if(!running||phase!=="PEAK_TEST"||count===0){clearSprintCue();return;}$("sprintOverlay").hidden=false;$("sprintOverlay").textContent=count;try{tone(count===1?1100:850,(count===1?.85:.12));}catch(e){}count--;sprintCueTimer=setTimeout(step,1000);};step();}
 function audioTick(r,w,increase){const n=records.length;if(!simulation&&r.state==="PEAK_TEST"&&w>Math.max(250,(r.tp||150)*1.7)&&n-audioSprint>100){audioSprint=n;sprintCue();}if(increase&&Date.now()-audioBell>=950){audioBell=Date.now();bellStrike();}}
 
-async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
+const fullscreenSupported=!!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+$("fullToggle").hidden=!fullscreenSupported;
+$("fullStart").closest("label").hidden=!fullscreenSupported;
+$("compatNotice").hidden=!!navigator.bluetooth;
+async function full(){if(!fullscreenSupported)return;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
 $("fullToggle").onclick=full;document.addEventListener("fullscreenchange",()=>{$("fullToggle").textContent=document.fullscreenElement?"⤢":"⛶";$("fullToggle").title=document.fullscreenElement?"Exit fullscreen":"Enter fullscreen";$("fullToggle").setAttribute("aria-label",$("fullToggle").title);drawPower();});
 async function keepAwake(){try{if(running&&navigator.wakeLock&&!wake)wake=await navigator.wakeLock.request("screen");}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wake=null;keepAwake();}});
