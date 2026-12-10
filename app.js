@@ -527,12 +527,11 @@ function openApplyDialog(){const d=$("applyDialog");d.showModal();$("applyTitle"
 $("applyYes").addEventListener("click", openApplyDialog);
 function chooseUpload(apply){
  $("applyDialog").close();
- if(simulation){$("uploadStatus").textContent="Preview only: "+(apply?"Upload and apply signature":"Upload as normal activity")+" selected. No upload or signature change performed.";return;}
+ if(simulation)return;
  upload(apply);
 }
 $("applyNormal").onclick=()=>chooseUpload(false);
 $("applyConfirm").onclick=()=>chooseUpload(true);
-$("previewUpload").onclick=()=>{if(!simulation||$("finishCard").classList.contains("hidden"))return;$("uploadStatus").textContent="";openApplyDialog();};
 $("applyNo").addEventListener("click", () => upload(false));
 $("disconnect").addEventListener("click", () => {
     sessionStorage.removeItem("xert_hosted_tokens");
@@ -807,7 +806,7 @@ function advanceDemo(){if(!running||!simPaused)return;say("");closeStrategies();
 $("simPause").onclick=()=>{if(demoStep!==2)advanceDemo();};
 $("demoReplay").onclick=()=>{if(!simPaused||!demoSnapshot)return;say("");clearSprintCue();records=demoSnapshot.records.slice();Object.assign(engine,demoSnapshot.engine);demoStep=demoSnapshot.step;resetThresholdUI();closeStrategies();setPhase(demoPhases[demoStep]);raised=demoSnapshot.raised;previousPhase=demoSnapshot.previousPhase;previousSprints=demoSnapshot.previousSprints;audioSprint=-Infinity;demoLastSprint=0;purpleUntil=0;simPaused=false;$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;drawPower();};
 $("demoExit").onclick=demoExit;
-const oldSync=syncView;syncView=function(){oldSync();$("demoExit").hidden=!simulation;$("stop").hidden=simulation;$("restartView").textContent=simulation?"Return to setup":"New ride / Reset";for(const id of ["applyNo","applyYes"])$(id).hidden=simulation;$("previewUpload").hidden=!simulation||$("finishCard").classList.contains("hidden");};
+const oldSync=syncView;syncView=function(){oldSync();$("demoExit").hidden=!simulation;$("stop").hidden=simulation;$("restartView").textContent=simulation?"Return to setup":"New ride / Reset";for(const id of ["applyNo","applyYes"])$(id).hidden=simulation;};
 $("restartView").onclick=()=>{if(simulation)demoExit();else{$("newRide").click();syncView();}};
 
 function openStrategies(){const d=$("strategiesDialog");if(!d.open)d.showModal();d.focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0;});}
