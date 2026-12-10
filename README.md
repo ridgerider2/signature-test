@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.21
+# Signature Test by Ridge Rider — v5.22
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -35,7 +35,7 @@ This is a strenuous maximal-effort assessment. Test only when healthy, rested an
 
 ## Results, uploads and backups
 
-Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying uses normal Xert Signature Extraction and Breakthrough analysis, and is preferred for validating an established signature. Upload and apply requests Xert's signature application workflow and locks the resulting fitness signature on that activity. This may be appropriate for new users, riders uncertain about their current fitness, or riders who believe their existing signature is overestimated. A confirmation dialog explains these choices. If uncertain, upload as a normal activity. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. The demonstration never uploads. This test build includes a temporary preview-only upload confirmation button on the demo Review page; both choices simulate the selection without sending data.
+Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying uses normal Xert Signature Extraction and Breakthrough analysis, and is preferred for validating an established signature. Upload and apply requests Xert's signature application workflow and locks the resulting fitness signature on that activity. This may be appropriate for new users, riders uncertain about their current fitness, or riders who believe their existing signature is overestimated/understated. A confirmation dialog explains these choices. If uncertain, upload as a normal activity. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. The demonstration never uploads. This test build includes a temporary preview-only upload confirmation button on the demo Review page; both choices simulate the selection without sending data.
 
 ## Privacy and hosting
 

@@ -523,7 +523,8 @@ $("stop").addEventListener("click", () => {
     }
 }
 );
-$("applyYes").addEventListener("click", () => {const d=$("applyDialog");d.showModal();$("applyNormal").focus();});
+function openApplyDialog(){const d=$("applyDialog");d.showModal();$("applyTitle").focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0;});}
+$("applyYes").addEventListener("click", openApplyDialog);
 function chooseUpload(apply){
  $("applyDialog").close();
  if(simulation){$("uploadStatus").textContent="Preview only: "+(apply?"Upload and apply signature":"Upload as normal activity")+" selected. No upload or signature change performed.";return;}
@@ -531,7 +532,7 @@ function chooseUpload(apply){
 }
 $("applyNormal").onclick=()=>chooseUpload(false);
 $("applyConfirm").onclick=()=>chooseUpload(true);
-$("previewUpload").onclick=()=>{if(!simulation||$("finishCard").classList.contains("hidden"))return;$("uploadStatus").textContent="";$("applyDialog").showModal();$("applyNormal").focus();};
+$("previewUpload").onclick=()=>{if(!simulation||$("finishCard").classList.contains("hidden"))return;$("uploadStatus").textContent="";openApplyDialog();};
 $("applyNo").addEventListener("click", () => upload(false));
 $("disconnect").addEventListener("click", () => {
     sessionStorage.removeItem("xert_hosted_tokens");
