@@ -306,7 +306,10 @@ function recordSecond() {
     }
     updateGuidance(r, watts);
     const pre=r.state==="TP_TEST" && (simulation?demoStep===3:!!thresholdReady);
-    $("prelimHint").classList.toggle("hidden",!pre || r.tp==null);
+    const showPre=pre && r.tp!=null;
+    const newlyPre=showPre && $("prelimHint").classList.contains("hidden");
+    $("prelimHint").classList.toggle("hidden",!showPre);
+    if(newlyPre)requestAnimationFrame(()=>{if(!$("prelimHint").classList.contains("hidden"))$("metrics").scrollIntoView({block:"nearest",behavior:"auto"});});
     if(["WARMUP","LTP_TEST","PEAK_TEST"].includes(r.state))for(const id of ["tp","hie","ltp"])$(id).textContent="—";
     if(!simulation && r.state==="TP_TEST" && !pre && watts>(r.tp||Infinity))closeStrategies();
     try{audioTick(r,watts,increaseEvent);}catch(e){console.warn("Audio cue unavailable",e);}
@@ -520,7 +523,9 @@ $("stop").addEventListener("click", () => {
     }
 }
 );
-$("applyYes").addEventListener("click", () => upload(true));
+$("applyYes").addEventListener("click", () => {const d=$("applyDialog");d.showModal();$("applyNormal").focus();});
+$("applyNormal").onclick=()=>{$("applyDialog").close();upload(false);};
+$("applyConfirm").onclick=()=>{$("applyDialog").close();upload(true);};
 $("applyNo").addEventListener("click", () => upload(false));
 $("disconnect").addEventListener("click", () => {
     sessionStorage.removeItem("xert_hosted_tokens");
@@ -768,8 +773,9 @@ function audioTick(r,w,increase){const n=records.length;if(!simulation&&r.state=
 
 const fullscreenSupported=!!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
 $("fullToggle").hidden=!fullscreenSupported;
-$("fullStart").closest("label").hidden=!fullscreenSupported;
+
 $("compatNotice").hidden=!!navigator.bluetooth;
+function leaveFullscreen(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
 async function full(){if(!fullscreenSupported)return;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){say("Fullscreen unavailable: "+e.message);}}
 $("fullToggle").onclick=full;document.addEventListener("fullscreenchange",()=>{$("fullToggle").textContent=document.fullscreenElement?"⤢":"⛶";$("fullToggle").title=document.fullscreenElement?"Exit fullscreen":"Enter fullscreen";$("fullToggle").setAttribute("aria-label",$("fullToggle").title);drawPower();});
 let wakePending=false;
@@ -777,9 +783,9 @@ function wantsWake(){return running||!$("finishCard").classList.contains("hidden
 async function keepAwake(){if(wakePending||!wantsWake()||!navigator.wakeLock||document.visibilityState!=="visible"||(wake&&!wake.released))return;wakePending=true;try{const lock=await navigator.wakeLock.request("screen");if(!wantsWake()){await lock.release();return;}wake=lock;lock.addEventListener("release",()=>{if(wake===lock)wake=null;});}catch(e){}finally{wakePending=false;}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake();});
 for(const id of ["simulation"])$(id).addEventListener("change",()=>{modeChosen=true;syncView();});
-const start54=startRide;startRide=function(){if(!false&&!modeChosen&&simulation&&!confirm("Start guided demonstration?"))return;try{if(($("soundCues")?.checked ?? true)){audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{});}}catch(e){} audioSprint=-Infinity;audioBell=0;start54();if(running){if($("fullStart")?.checked&&!document.fullscreenElement)full();keepAwake();}};
+const start54=startRide;startRide=function(){if(!false&&!modeChosen&&simulation&&!confirm("Start guided demonstration?"))return;try{if(($("soundCues")?.checked ?? true)){audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{});}}catch(e){} audioSprint=-Infinity;audioBell=0;start54();if(running){if(fullscreenSupported&&!document.fullscreenElement)full();keepAwake();}};
 const sync54=syncView;syncView=function(){sync54();$("modeLabel").textContent=$("simulation").checked?"DEMONSTRATION":"";if(!running)clearSprintCue();if(!wantsWake()&&wake){wake.release().catch(()=>{});wake=null;}else if(wantsWake())keepAwake();if(!running)$("backupStatus").textContent=records.length?"Recording saved locally":"No samples yet";};
-$("newRide").addEventListener("click",()=>{modeChosen=false;syncView();});syncView();
+$("newRide").addEventListener("click",()=>{modeChosen=false;syncView();if(!running&&!records.length)leaveFullscreen();});syncView();
 
 $("hostClient").value=CLIENT_ID;
 
@@ -788,7 +794,7 @@ $("hostConfig").hidden=!!localStorage.getItem("xert_confirmed_client") && CLIENT
 $("configToggle").onclick=()=>{$("hostConfig").hidden=!$("hostConfig").hidden;};
 $("copyRedirect").onclick=async()=>{try{await navigator.clipboard.writeText(REDIRECT);$("copyRedirect").textContent="Copied";}catch(e){$("redirectText").select();say("Copy the selected redirect address manually.");}};
 
-function demoExit(){closeStrategies();clearInterval(tickTimer);clearSprintCue();running=false;resetSim();$("simulation").checked=false;$("simulation").dispatchEvent(new Event("change"));$("finishCard").classList.add("hidden");$("connectStatus").textContent=token?(characteristic?"Ready to start ride.":"Pair your power meter."):"Connect to Xert to begin.";syncView();}
+function demoExit(){leaveFullscreen();closeStrategies();clearInterval(tickTimer);clearSprintCue();running=false;resetSim();$("simulation").checked=false;$("simulation").dispatchEvent(new Event("change"));$("finishCard").classList.add("hidden");$("connectStatus").textContent=token?(characteristic?"Ready to start ride.":"Pair your power meter."):"Connect to Xert to begin.";syncView();}
 $("demoStart").onclick=()=>{if(running||records.length)return;$("simulation").checked=true;$("simulation").dispatchEvent(new Event("change"));demoStep=0;cooldownHold=0;demoLastSprint=0;startRide();demoCapture();$("instructions").textContent=demoText[0];syncView();};
 function advanceDemo(){if(!running||!simPaused)return;say("");closeStrategies();if(demoStep===2)engine.skippedCount=3;demoStep++;if(demoStep===4)resetThresholdUI();if(demoStep===5){engine.finalTP=simProfile.tp;engine.finishAt=records.length;cooldownHold=0;}engine.state=demoPhases[demoStep];setPhase(engine.state);simPaused=false;demoCapture();$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;$("next").disabled=true;$("instructions").textContent=demoText[demoStep];}
 $("simPause").onclick=()=>{if(demoStep!==2)advanceDemo();};
