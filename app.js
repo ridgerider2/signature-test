@@ -59,7 +59,7 @@ function setPhase(p) {
         WARMUP: ["Warm-up", "Ride easily while you get settled. When ready, begin the ten-minute lower-threshold assessment."],
         LTP_TEST: ["Lower threshold test", "Over the next ten minutes, gradually increase to the hardest effort at which you can still talk comfortably without gasping. Hold it steady for the final three minutes. The test advances automatically when successful. Talk to your handlebar or recite song lyrics if that helps. 🙂"],
         PEAK_TEST: ["Peak power sprints", "Complete five all-out five-second sprints, with a couple of minutes of recovery between efforts. After the final sprint, continue to the threshold test."],
-        TP_TEST: ["Threshold power test", "Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = watt bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
+        TP_TEST: ["Threshold power test", "Ride hard enough to fill the effort dial. Keep TP value increasing until you can't. When dial turns purple and TP increases (clang = W bump), push as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness."],
         COOLDOWN: ["Cool-down", "Ride easily. Review your signature and choose whether to apply it when uploading to Xert."]
     };
     $("phaseTitle").textContent = names[p]?.[0] || p;
@@ -524,8 +524,14 @@ $("stop").addEventListener("click", () => {
 }
 );
 $("applyYes").addEventListener("click", () => {const d=$("applyDialog");d.showModal();$("applyNormal").focus();});
-$("applyNormal").onclick=()=>{$("applyDialog").close();upload(false);};
-$("applyConfirm").onclick=()=>{$("applyDialog").close();upload(true);};
+function chooseUpload(apply){
+ $("applyDialog").close();
+ if(simulation){$("uploadStatus").textContent="Preview only: "+(apply?"Upload and apply signature":"Upload as normal activity")+" selected. No upload or signature change performed.";return;}
+ upload(apply);
+}
+$("applyNormal").onclick=()=>chooseUpload(false);
+$("applyConfirm").onclick=()=>chooseUpload(true);
+$("previewUpload").onclick=()=>{if(!simulation||$("finishCard").classList.contains("hidden"))return;$("uploadStatus").textContent="";$("applyDialog").showModal();$("applyNormal").focus();};
 $("applyNo").addEventListener("click", () => upload(false));
 $("disconnect").addEventListener("click", () => {
     sessionStorage.removeItem("xert_hosted_tokens");
@@ -670,7 +676,7 @@ $("newRide").onclick=()=>{
  finally{resetting=false;}
 };
 
-const thresholdInstructions='Keep the TP value increasing until you can’t. Ride hard enough to fill the effort dial. When the dial turns purple and TP increases (clang = watt bump), continue as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.';
+const thresholdInstructions="Ride hard enough to fill the effort dial. Keep TP value increasing until you can't. When dial turns purple and TP increases (clang = W bump), push as long as you can. Partially recover and repeat if you have more to give. Stop for unusual symptoms such as chest pain or dizziness.";
 let hrTime=0, hrDevice=null;
 $("hrConnect").onclick=async()=>{
  try {
@@ -800,7 +806,7 @@ function advanceDemo(){if(!running||!simPaused)return;say("");closeStrategies();
 $("simPause").onclick=()=>{if(demoStep!==2)advanceDemo();};
 $("demoReplay").onclick=()=>{if(!simPaused||!demoSnapshot)return;say("");clearSprintCue();records=demoSnapshot.records.slice();Object.assign(engine,demoSnapshot.engine);demoStep=demoSnapshot.step;resetThresholdUI();closeStrategies();setPhase(demoPhases[demoStep]);raised=demoSnapshot.raised;previousPhase=demoSnapshot.previousPhase;previousSprints=demoSnapshot.previousSprints;audioSprint=-Infinity;demoLastSprint=0;purpleUntil=0;simPaused=false;$("resumeHint").classList.add("hidden");$("demoReplay").hidden=true;$("simPause").disabled=true;drawPower();};
 $("demoExit").onclick=demoExit;
-const oldSync=syncView;syncView=function(){oldSync();$("demoExit").hidden=!simulation;$("stop").hidden=simulation;$("restartView").textContent=simulation?"Return to setup":"New ride / Reset";for(const id of ["applyNo","applyYes"])$(id).hidden=simulation;};
+const oldSync=syncView;syncView=function(){oldSync();$("demoExit").hidden=!simulation;$("stop").hidden=simulation;$("restartView").textContent=simulation?"Return to setup":"New ride / Reset";for(const id of ["applyNo","applyYes"])$(id).hidden=simulation;$("previewUpload").hidden=!simulation||$("finishCard").classList.contains("hidden");};
 $("restartView").onclick=()=>{if(simulation)demoExit();else{$("newRide").click();syncView();}};
 
 function openStrategies(){const d=$("strategiesDialog");if(!d.open)d.showModal();d.focus({preventScroll:true});d.scrollTop=0;requestAnimationFrame(()=>{if(d.open)d.scrollTop=0;});}
