@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.18
+# Signature Test by Ridge Rider — v5.19
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
@@ -28,14 +28,14 @@ Use a safe stationary cycling setup, a charged compatible Bluetooth power meter 
 - **Lower threshold:** Ten minutes, gradually increasing to an intensity at which you can talk comfortably without gasping; hold steady for the final three minutes.
 - **Peak power:** Up to five maximal five-second sprints with recovery. Select a gear or resistance that avoids spinning out. The skip option is available after three sprints when permitted by the test.
 - **Recovery:** Hydrate and recover fully before starting the threshold effort. Review the preliminary signature and Suggested Strategies.
-- **Threshold:** Keep the TP value increasing until you can't. The effort dial shows proximity to MPA; purple and the bell indicate increases in estimated TP. Partially recover and repeat if you have more to give. Suggested Strategies can be reviewed before the ride or during recovery: stepped intervals, sustained long interval, or 30/15 intervals.
+- **Threshold:** Keep the TP value increasing until you can't. The phase timer counts elapsed assessment time, including partial recoveries. The effort dial initially shows only percentage, revealing live TP after reaching 100%; purple and the bell indicate increases in estimated TP. Partially recover and repeat if you have more to give. Suggested Strategies can be reviewed before the ride or during recovery: stepped intervals, sustained long interval, or 30/15 intervals.
 - **Cool-down and review:** Ride easily and review the estimated PP, TP, HIE and LTP.
 
 This is a strenuous maximal-effort assessment. Test only when healthy, rested and accustomed to hard cycling. Stop for chest pain, dizziness or other unusual symptoms. Do not repeat the test the same day if dissatisfied with the result.
 
 ## Results, uploads and backups
 
-Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow and locks the resulting fitness signature on that activity. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. To check read permissions without another ride, disconnect and reconnect Xert, then select **Verify existing activity** on Setup and paste an existing Xert activity URL. This is read-only. The demonstration never uploads.
+Actual rides can be saved as FIT and raw JSON. A raw backup is downloaded at completion; retain local copies before uploading. Review results before choosing whether to upload. Upload without applying does not explicitly apply the test signature, but normal Xert analysis may still change your signature. Upload and apply requests Xert's signature application workflow and locks the resulting fitness signature on that activity. Server results may differ from the live estimate. Test Upload is an ordinary activity upload for troubleshooting, not a dedicated signature verification. Avoid duplicate uploads. The demonstration never uploads.
 
 ## Privacy and hosting
 
