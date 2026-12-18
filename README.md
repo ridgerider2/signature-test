@@ -1,4 +1,4 @@
-# Signature Test by Ridge Rider — v5.23
+# Signature Test by Ridge Rider — v5.24
 
 [Launch the app](https://ridgerider2.github.io/signature-test/)
 
